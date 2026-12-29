@@ -22,6 +22,8 @@ const Store = (() => {
         t.oncomplete = () => ok(out); t.onabort = t.onerror = () => no(t.error);
       });
     },
+    rev: () => req(db.transaction('meta').objectStore('meta').get('rev')).then(x => x || 0), meta: () => req(db.transaction('meta').objectStore('meta').get('s')).then(x => x || {}),
+    async get(ids) { const s = db.transaction('nodes').objectStore('nodes'), v = await Promise.all(ids.map(i => req(s.get(i)))); return new Map(ids.map((i, k) => [i, v[k] || null])); },
     // mine 뒤에 바뀐 것. 없으면 null
     async since(mine) {
       const t = db.transaction(['nodes', 'meta']), s = t.objectStore('nodes'), m = t.objectStore('meta'), rev = await req(m.get('rev')) || 0; if (rev === mine) return null;
