@@ -527,25 +527,33 @@ const nice = s => { if (!s) return ''; if (s.length === 2 && !s.includes('-')) r
 
 /* ---------- 창 ---------- */
 let P = null;
+// 찾아가기 단축어: keymap.go = { 단축어: 노드 }. keymap에 두면 드라이브와 백업에 함께 실리고 예전 버전도 그대로 지킨다
+const goKey = s => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase(), goOf = id => Object.keys(keymap.go || {}).find(k => keymap.go[k] === id) || '', goTo = k => { const id = Object.hasOwn(keymap.go || {}, k) && keymap.go[k]; return id && N[id] && !N[id].m ? id : null; };
+// 성경 책 노드는 약호로 바로 찾는다. 같은 이름이 여럿이면 하위 노드가 가장 많은 것
+const bookNode = k => { const b = Bible.key(k); if (b === undefined) return null; const size = i => N[i].c.reduce((s, c) => s + size(c), 1); let best = null, z = 0; for (const i in N) { const n = N[i]; if (i === 'root' || n.m || !n.t || n.t.length > 200 || Bible.book(text(n).p) !== b) continue; const w = size(i); if (w > z) { z = w; best = i; } } return best; };
+const setGo = id => { P.sc = id; P.was = $('pi').value; $('pi').value = goOf(id); $('pi').placeholder = '단축어 (예: 마)'; found(); $('pi').focus(); $('pi').select(); };
+const endGo = ok => { const id = P.sc, k = goKey($('pi').value), old = goOf(id); P.sc = null; $('pi').placeholder = '찾아갈 항목이나 성구'; if (ok && k !== old) { const g = { ...keymap.go }; delete g[old]; if (k) g[k] = id; keymap.go = g; save(); } $('pi').value = ok && k || P.was; found(); $('pi').focus(); };
 const picker = (mode, o = {}) => { P = { mode, o, i: 0, f: o.f || where(), res: [] }; $('pi').value = ''; $('pi').placeholder = { jump: '찾아갈 항목이나 성구', link: '링크할 항목이나 주소', mirror: '미러로 가져올 항목', move: '어디로 옮길까요?', cmd: '명령 이름' }[mode]; tabs(); found(); if (!$('pick').open) $('pick').showModal(); $('pi').focus(); };
 const tabs = () => { const t = $('pt'); t.replaceChildren(); if (P.mode !== 'link' && P.mode !== 'mirror' || P.o.label) return; for (const [m, n] of [['mirror', '미러'], ['link', '링크']]) { const b = document.createElement('button'); b.className = 'pill' + (P.mode === m ? ' on' : ''); b.textContent = n; b.onclick = () => { P.mode = m; tabs(); found(); $('pi').focus(); }; t.append(b); } if (!touch) { const s = document.createElement('small'); s.textContent = 'Tab으로 전환'; s.style.cssText = 'align-self:center;color:var(--dim)'; t.append(s); } };
 const found = () => {
   const s = $('pi').value.trim(), res = [];
-  if (P.mode === 'cmd') { for (const g of Object.values(CMDS)) for (const c of g) if (!s || (c[1] + ' ' + (ALIAS[c[0]] || '')).toLowerCase().includes(s.toLowerCase())) res.push({ t: c[1], key: nice(keyOf(c[0])), cmd: c[0] }); }
+  if (P.sc) { const k = goKey(s), old = goOf(P.sc), at = goTo(k); res.push({ t: name(N[P.sc]), sub: !k ? (old ? 'Enter를 누르면 단축어를 없앱니다' : '단축어를 쓰고 Enter를 누르세요') : at && at !== P.sc ? `‘${name(N[at])}’의 단축어입니다. Enter를 누르면 이 노드로 바꿉니다` : 'Enter를 누르면 저장합니다', save: 1 }); }
+  else if (P.mode === 'cmd') { for (const g of Object.values(CMDS)) for (const c of g) if (!s || (c[1] + ' ' + (ALIAS[c[0]] || '')).toLowerCase().includes(s.toLowerCase())) res.push({ t: c[1], key: nice(keyOf(c[0])), cmd: c[0] }); }
   else {
     const Qx = query(s), bad = id => P.mode === 'move' && P.o.os.some(o => above(o.raw.id, id)) || P.mode === 'mirror' && above(id, P.o.o.pid);
     if (P.mode === 'move' && (!s || '홈'.includes(s))) res.push({ t: '홈', id: 'root' });
     if (P.mode === 'link' && /^https?:\/\/\S+$/.test(s)) res.push({ t: s, sub: '웹 주소로 링크', url: s });
     const low = s.toLowerCase(), src = s ? Object.keys(N) : [...star, ...N.root.c, zoom].filter((x, i, a) => a.indexOf(x) === i);
     const hit = []; for (const id of src) { const n = N[id]; if (!n || n.m || id === 'root' || !n.t && !n.n || Qx && !Qx.test(n, n) || bad(id)) continue; const p = text(n).p.toLowerCase(); hit.push([p === low ? 0 : p.startsWith(low) ? 1 : p.includes(low) ? 2 : 3, p.length, n]); if (hit.length > 3000) break; }
-    if (s) hit.sort((a, b) => a[0] - b[0] || a[1] - b[1]); for (const h of hit.slice(0, 60)) res.push({ t: name(h[2]), sub: path(h[2].id), id: h[2].id });
+    const top = P.mode === 'jump' && s ? [goTo(goKey(s)), bookNode(goKey(s))].filter((x, i, a) => x && a.indexOf(x) === i) : []; for (const id of top) res.push({ t: name(N[id]), sub: path(id), id, go: goOf(id) || goKey(s) });
+    if (s) hit.sort((a, b) => a[0] - b[0] || a[1] - b[1]); for (const h of hit.slice(0, 60)) if (!top.includes(h[2].id)) res.push({ t: name(h[2]), sub: path(h[2].id), id: h[2].id });
     if (P.mode === 'link' && s && !/^https?:/.test(s)) res.push({ t: `“${s}” 새로 만들고 링크`, sub: '홈 맨 아래에 만듭니다', make: s });
   }
-  P.res = res; P.i = 0; const l = $('pl'); l.replaceChildren(...res.map((r, i) => { const b = document.createElement('button'), a = document.createElement('span'); b.tabIndex = -1; a.innerHTML = '<b></b>'; { const w = $('pi').value.trim().toLowerCase(), at = w ? r.t.toLowerCase().indexOf(w) : -1; a.firstChild.textContent = at > 50 ? '…' + r.t.slice(at - 20) : r.t; } if (r.sub) { const m = document.createElement('small'); m.textContent = r.sub; a.append(m); } b.append(a); if (r.key) { const k = document.createElement('kbd'); k.textContent = r.key; b.append(k); } if (!i) b.className = 'on'; b.onclick = () => choose(i); return b; }));
+  P.res = res; P.i = 0; const l = $('pl'); l.replaceChildren(...res.map((r, i) => { const b = document.createElement('button'), a = document.createElement('span'); b.tabIndex = -1; a.innerHTML = '<b></b>'; { const w = $('pi').value.trim().toLowerCase(), at = w ? r.t.toLowerCase().indexOf(w) : -1; a.firstChild.textContent = at > 50 ? '…' + r.t.slice(at - 20) : r.t; } if (r.sub) { const m = document.createElement('small'); m.textContent = r.sub; a.append(m); } b.append(a); if (r.key) { const k = document.createElement('kbd'); k.textContent = r.key; b.append(k); } if (P.mode === 'jump' && r.id && !P.sc) { const k = document.createElement('kbd'), g = r.go || goOf(r.id); k.className = 'go' + (g ? ' has' : ''); k.textContent = g || '단축어'; k.title = g ? '단축어 바꾸기' : '단축어 정하기'; b.append(k); } if (!i) b.className = 'on'; b.onclick = e => e.target.closest('.go') ? setGo(r.id) : choose(i); return b; }));
   if (!res.length) { const p = document.createElement('p'); p.textContent = '맞는 항목이 없습니다.'; l.append(p); } l.scrollTop = 0;
 };
 const choose = i => {
-  const r = P.res[i]; if (!r) return; const { mode, o, f } = P; P.picked = 1; $('pick').close();
+  const r = P.res[i]; if (!r) return; if (P.sc) return endGo(true); const { mode, o, f } = P; P.picked = 1; $('pick').close();
   if (mode === 'cmd') { if (f) focus(f); return A[r.cmd](); }
   if (mode === 'jump') { if (q) { $('q').value = ''; q = ''; Q = null; } return go(r.id); }
   if (mode === 'move') { const ids = o.os.map(x => x.raw.id); sel = null; run(() => { for (const id of ids) { take(id); give(id, r.id, -1); } return null; }); return toast(`‘${r.t}’ 아래로 옮겼습니다`); }
@@ -557,7 +565,8 @@ const choose = i => {
 };
 $('pi').addEventListener('input', found);
 $('pick').addEventListener('close', () => { if (P && !P.picked && P.f && P.f.k) focus(P.f); });
-$('pick').addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; const mv = d => { e.preventDefault(); const b = $('pl').querySelectorAll('button'); if (!b.length) return; b[P.i]?.classList.remove('on'); P.i = (P.i + d + b.length) % b.length; b[P.i].classList.add('on'); b[P.i].scrollIntoView({ block: 'nearest' }); }; if (e.key === 'ArrowDown') mv(1); else if (e.key === 'ArrowUp') mv(-1); else if (e.key === 'Enter' && e.target === $('pi')) { e.preventDefault(); choose(P.i); } else if (e.key === 'Tab' && $('pt').children.length) { e.preventDefault(); P.mode = P.mode === 'link' ? 'mirror' : 'link'; tabs(); found(); } });
+$('pick').addEventListener('cancel', e => { if (P?.sc) { e.preventDefault(); endGo(false); } });
+$('pick').addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (P.sc && e.key === 'Escape') { e.preventDefault(); return endGo(false); } const mv = d => { e.preventDefault(); const b = $('pl').querySelectorAll('button'); if (!b.length) return; b[P.i]?.classList.remove('on'); P.i = (P.i + d + b.length) % b.length; b[P.i].classList.add('on'); b[P.i].scrollIntoView({ block: 'nearest' }); }; if (e.key === 'ArrowDown') mv(1); else if (e.key === 'ArrowUp') mv(-1); else if (e.key === 'Enter' && e.target === $('pi')) { e.preventDefault(); choose(P.i); } else if (e.key === 'Tab' && $('pt').children.length) { e.preventDefault(); P.mode = P.mode === 'link' ? 'mirror' : 'link'; tabs(); found(); } });
 for (const d of ['pick', 'panel']) { $(d).addEventListener('click', e => { if (e.target === $(d) || e.target.closest('[data-close]')) $(d).close(); }); }
 let fromSet = false; // 설정에서 들어간 창이면 뒤로 단추를 보인다
 // 컴퓨터에서는 창을 누른 자리 옆에 띄운다. at: 기준 사각형, end: 오른쪽 끝을 맞출 때
@@ -614,7 +623,7 @@ const importTrees = files => { // files: [{name, tree}] 지금 보는 노드 맨
   toast(`${total.toLocaleString()}개 노드를 가져왔습니다. 되돌리기로 취소할 수 있습니다.`, 4000);
 };
 // ---- 설정. 폰트, 글자 크기, 화면 모드는 기기마다 따로 기억한다 ----
-const VER = '2026-12-30', FONTS = [['pret', '프리텐다드', 'sans-serif'], ['dodum', '고운돋움', 'sans-serif'], ['batang', '고운바탕', 'serif'], ['serif', '본명조', 'serif']], SIZES = [['작게', .9], ['보통', 1], ['크게', 1.15]], TONES = [['자동', ''], ['밝게', 'light'], ['어둡게', 'dark']];
+const VER = '2026-12-30 (3)', FONTS = [['pret', '프리텐다드', 'sans-serif'], ['dodum', '고운돋움', 'sans-serif'], ['batang', '고운바탕', 'serif'], ['serif', '본명조', 'serif']], SIZES = [['작게', .9], ['보통', 1], ['크게', 1.15]], TONES = [['자동', ''], ['밝게', 'light'], ['어둡게', 'dark']];
 let look = { f: 'pret', z: 1, m: '' }; try { const l = JSON.parse(localStorage.getItem('my-outliner-look')); if (FONTS.some(f => f[0] === l?.f)) look.f = l.f; if (SIZES.some(z => z[1] === l?.z)) look.z = l.z; if (TONES.some(t => t[1] === l?.m)) look.m = l.m; } catch { }
 const setLook = l => {
   Object.assign(look, l); const f = FONTS.find(x => x[0] === look.f), H = document.documentElement, e = H.style; e.setProperty('--font', `"o-${f[0]}","Apple SD Gothic Neo","Noto Sans KR",${f[2]}`); e.setProperty('--z', look.z);
@@ -863,11 +872,11 @@ const biblePanel = () => {
     P(`찾은 본문: ${sum(s)}`).style.fontWeight = 600; const k = Object.keys(V).map(Number).filter(k => k % 1000).sort((a, b) => a - b)[0] ?? +Object.keys(V)[0]; P(`예: (${Bible.short[Math.floor(k / 1e6)]} ${Math.floor(k / 1000) % 1000}:${k % 1000}) ${trimVerse(V[k], k % 1000).slice(0, 80)}`); if (s.noB.length) P(`없는 책: ${cut8(s.noB)}`); if (s.noC.length) P(`없는 장: ${cut8(s.noC)}`); if (fix.length) { const m = new Map(); for (const [c, v] of fix) m.set(c, [...(m.get(c) || []), v]); P(`장 번호가 다르게 적혀 있어 놓인 장에 맞춘 절: ${cut8([...m].map(([c, l]) => `${Bible.short[Math.floor(c / 1000)]} ${c % 1000}:${spans1(l)}`))}`); } if (s.gap.length) P(`중간에 없는 절: ${cut8(s.gap)}`);
     const y = document.createElement('button'); y.className = 'pill on'; y.id = 'bxY'; y.textContent = i ? '이 원문으로 바꾸기' : '이 원문 쓰기'; y.onclick = async () => { y.disabled = true; const nm = fs.length > 1 ? `${fs[0].name.normalize('NFC')} 외 ${fs.length - 1}개` : fs[0].name.normalize('NFC'); try { await saveBX({ name: nm, b: s.b, c: s.c, v: s.v, h: s.h }, V); $('panel').close(); toast(`성경 원문 ${num(s.v - s.h)}절을 저장했습니다`); } catch { y.disabled = false; toast('저장하지 못했습니다. 저장 공간을 확인해 주세요.', 4000); } }; I.append(y); };
 };
-// 성구 하나 -> { label, body } 또는 { label, miss }. 번역본에 없어 '——'로 적힌 절은 여러 절을 넣을 때 건너뛴다
+// 성구 하나 -> { label, body } 또는 { label, miss }. 여러 절이면 절마다 앞에 절 번호를 붙이고, 장이 바뀌면 6:9처럼 장도 쓴다(시편 머리글 0절은 번호 없음). 번역본에 없어 '——'로 적힌 절은 여러 절을 넣을 때 건너뛴다
 const verses = (f, again) => {
-  if (BX === undefined) return null; const I = BX ? null : VI && !again ? VI : verseIndex(), has = k => BX ? k in BX.V : I.m.has(k), out = [], miss = [], lab = []; let lc = -1, bad = false; const get = k => { if (BX) return has(k) ? trimVerse(BX.V[k], k % 1000) : null; const l = I.m.get(k); if (!l) return null; const id = l[0], n = N[id]; if (!n || n.m) { bad = true; return null; } return trimVerse(text(n).p, k % 1000); };
+  if (BX === undefined) return null; const I = BX ? null : VI && !again ? VI : verseIndex(), has = k => BX ? k in BX.V : I.m.has(k), out = [], miss = [], lab = [], one = f.r.length === 1 && f.r[0][0] === f.r[0][1], ch = x => { const o = x !== cc; cc = x; return o ? x + ':' : ''; }; let lc = -1, bad = false, cc = Math.floor(f.r[0][0] / 1000); const get = k => { if (BX) return has(k) ? trimVerse(BX.V[k], k % 1000) : null; const l = I.m.get(k); if (!l) return null; const id = l[0], n = N[id]; if (!n || n.m) { bad = true; return null; } return trimVerse(text(n).p, k % 1000); };
   for (const [a, z] of f.r) { const c = Math.floor(a / 1000), d = Math.floor(z / 1000); if (a % 1000 === 0 && (z % 1000 === 999 || f.b !== 18)) return null; lab.push(`${c === lc ? ', ' : lc < 0 ? '' : '; '}${c === lc ? '' : c + ':'}${a % 1000}${z === a ? '' : '-' + (d === c ? '' : d + ':') + z % 1000}`); lc = d;
-    for (let x = c; x <= d; x++) { const from = x === c ? a % 1000 : 1; let to = x === d ? z % 1000 : -1; if (to < 0) for (let v = 176; v; v--) if (has(f.b * 1e6 + x * 1000 + v)) { to = v; break; } if (to < 0) miss.push(x + '장'); for (let v = from; v <= to; v++) { if (out.length > 80) return null; const t = get(f.b * 1e6 + x * 1000 + v); !t || /^[—–-]+$/.test(t) && a === z ? miss.push(`${x}:${v}`) : /^[—–-]+$/.test(t) || out.push(t); } } }
+    for (let x = c; x <= d; x++) { const from = x === c ? a % 1000 : 1; let to = x === d ? z % 1000 : -1; if (to < 0) for (let v = 176; v; v--) if (has(f.b * 1e6 + x * 1000 + v)) { to = v; break; } if (to < 0) miss.push(x + '장'); for (let v = from; v <= to; v++) { if (out.length > 80) return null; const t = get(f.b * 1e6 + x * 1000 + v); !t || /^[—–-]+$/.test(t) && a === z ? miss.push(`${x}:${v}`) : /^[—–-]+$/.test(t) || out.push((v && !one ? ch(x) + v + ' ' : '') + t); } } }
   if (I) { if ((bad || miss.length) && !again && (I.gen !== gen || bad)) return verses(f, true); if (!Object.keys(I.names).length) return null; }
   const label = Bible.short[f.b] + ' ' + lab.join(''); return miss.length ? { label, miss } : { label, body: out.join(' ') };
 };
@@ -1059,7 +1068,9 @@ document.addEventListener('copy', copyEv(false));
 document.addEventListener('paste', e => { if (sel) { e.preventDefault(); const o = targets().pop(); paste(e.clipboardData.getData('text/plain') + '', { o: { ...o, r: { ...o.r, t: o.r.t || 'x' } }, s: 0, e: 0 }); sel = null; render(null); } });
 
 const edge = (el, dn) => { const s = getSelection(); if (!s.rangeCount || !el.textContent) return true; const r = s.getRangeAt(0).cloneRange(); r.collapse(!dn); let b = r.getClientRects()[0]; if (!b) { const o = off(el); return dn ? o.e >= el.textContent.length : !o.s; } const x = el.getBoundingClientRect(), h = parseFloat(getComputedStyle(el).lineHeight) * .8; return dn ? x.bottom - b.bottom < h : b.top - x.top < h; };
-const step = (c, dn) => { const all = [...area.querySelectorAll('.t,.n:not(.no)')], n = all[all.indexOf(c.el) + (dn ? 1 : -1)]; if (!n) return false; const s = getSelection().getRangeAt(0).cloneRange(); s.collapse(true); const x = (s.getClientRects()[0] || c.el.getBoundingClientRect()).left; n.scrollIntoView({ block: 'nearest' }); const b = n.getBoundingClientRect(), y = dn ? b.top + 8 : b.bottom - 8, p = document.caretPositionFromPoint ? document.caretPositionFromPoint(x, y) : null, g = document.caretRangeFromPoint?.(x, y); const nd = p ? p.offsetNode : g?.startContainer, of = p ? p.offset : g?.startOffset; n.focus({ preventScroll: true }); if (nd && n.contains(nd)) getSelection().collapse(nd, of); else caret(n, 1e9); return true; };
+// 위아래 방향키: 노드의 맨 끝(맨 앞)에서 한 번 멈춘 뒤 다음 노드 맨 앞(윗노드 맨 끝)으로 간다
+const see = () => { const el = document.activeElement, b = getSelection().rangeCount && getSelection().getRangeAt(0).getClientRects()[0] || el.getBoundingClientRect(), lo = topY() + 8, hi = floor() - 8; if (b.top < lo) scrollBy(0, b.top - lo); else if (b.bottom > hi) scrollBy(0, b.bottom - hi); };
+const step = (c, dn) => { const all = [...area.querySelectorAll('.t,.n:not(.no)')], n = all[all.indexOf(c.el) + (dn ? 1 : -1)]; if (!n) return false; caret(n, dn ? 0 : 1e9); see(); return true; };
 document.addEventListener('keydown', e => {
   if ($('pick').open || $('panel').open || $('datep').open) return;
   if ((mac ? e.metaKey : e.ctrlKey) && e.shiftKey && e.code === 'KeyV') plainAt = Date.now();
@@ -1084,7 +1095,7 @@ document.addEventListener('keydown', e => {
   if (!c) return;
   if ((mac ? e.metaKey : e.ctrlKey) && e.code === 'KeyA' && c.part === 't' && c.e - c.s >= c.el.textContent.length) { e.preventDefault(); return A.selAll(); }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const dn = e.key === 'ArrowDown'; if (edge(c.el, dn)) { if (e.shiftKey) { if (c.o.k === '@') return; e.preventDefault(); return setSel(c.o.k, c.o.k); } if (step(c, dn)) e.preventDefault(); } }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const dn = e.key === 'ArrowDown'; if (edge(c.el, dn)) { if (e.shiftKey) { if (c.o.k === '@') return; e.preventDefault(); return setSel(c.o.k, c.o.k); } const L = c.el.textContent.length; if (dn ? c.e < L : c.s > 0) { e.preventDefault(); caret(c.el, dn ? L : 0); see(); } else if (step(c, dn)) e.preventDefault(); } }
   else if (e.key === 'ArrowLeft' && !e.shiftKey && !c.s && !c.e) { const all = [...area.querySelectorAll('.t,.n:not(.no)')], n = all[all.indexOf(c.el) - 1]; if (n) { e.preventDefault(); caret(n, 1e9); } }
   else if (e.key === 'ArrowRight' && !e.shiftKey && c.s === c.e && c.s >= c.el.textContent.length) { const all = [...area.querySelectorAll('.t,.n:not(.no)')], n = all[all.indexOf(c.el) + 1]; if (n) { e.preventDefault(); caret(n, 0); } }
   else if (e.key === 'Backspace' && !c.s && c.s === c.e) { if (backspace(ctxOf(c))) e.preventDefault(); }

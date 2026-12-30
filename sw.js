@@ -1,5 +1,5 @@
 // 앱 파일을 한 벌로 받아 두고 그것으로 연다. 노트는 여기에 담기지 않는다
-const V = 'outliner-9898059ec8', FILES = ['./', 'index.html', 'app.js', 'io.js', 'bible.js', 'fonts.css', 'pwa.js', 'drive.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const V = 'outliner-431681d1fe', FILES = ['./', 'index.html', 'app.js', 'io.js', 'bible.js', 'fonts.css', 'pwa.js', 'drive.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('outliner-') && x !== V && x !== 'outliner-fonts').map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
