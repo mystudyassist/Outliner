@@ -67,7 +67,7 @@ const Drive = (() => {
     const r = await Store.since(st.lrev), ids = new Set(st.pend); L = new Map(); const meta = r?.meta || await Store.meta();
     if (r) { for (const n of r.nodes) { L.set(n.id, n); ids.add(n.id); } for (const i of r.gone) { L.set(i, null); ids.add(i); } }
     let B; if (r?.all) { B = await baseAll(); for (const i of B.keys()) if (i !== META && !L.has(i)) { L.set(i, null); ids.add(i); } } const miss = [...ids].filter(i => i !== META && !L.has(i)); if (miss.length) for (const [i, n] of await Store.get(miss)) L.set(i, n);
-    L.set(META, metaNode(meta)); ids.add(META); B ||= await base([...ids]); st.pend = [...ids].filter(i => !same(L.get(i), B.get(i) || null)); if (r) st.lrev = r.rev; for (const i of [...L.keys()]) if (!st.pend.includes(i) && L.size < 3000) L.delete(i); await keepSt(); return meta;
+    L.set(META, metaNode(meta)); ids.add(META); B ||= await base([...ids]); st.pend = [...ids].filter(i => !same(L.get(i), B.get(i) || null)); if (r) st.lrev = r.rev; const pd = new Set(st.pend); for (const i of [...L.keys()]) if (!pd.has(i) && L.size < 3000) L.delete(i); await keepSt(); return meta;
   };
   // 새로 올라온 것 가운데 번호가 이어지는 것만 차례로 고른다
   const chain = fs => { const out = []; let n = st.n, id = st.cid; for (;;) { const c = fs.filter(f => f.appProperties?.k === 'c' && +f.appProperties.n === n + 1 && f.appProperties.prev === id).sort((a, b) => a.createdTime < b.createdTime ? -1 : a.createdTime > b.createdTime ? 1 : a.id < b.id ? -1 : 1)[0]; if (!c) return out; out.push(c); n++; id = c.id; } };
