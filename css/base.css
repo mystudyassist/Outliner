@@ -1,0 +1,216 @@
+/* 색, 글꼴, 글자 표시 */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #18171b);
+  --ink: light-dark(#201d24, #e9e6ec);
+  --dim: light-dark(#6d6873, #a39dab);
+  --line: light-dark(#e4e1e6, #35323b);
+  --side: light-dark(#f5f2f4, #211f26);
+  --acc: light-dark(#c2350f, #ff8a66);
+  --sel: light-dark(#fbe3db, #4a2a20);
+  --tag: light-dark(#5a5560, #b4aebc);
+  --dot: light-dark(#57525d, #bdb7c5);
+  --c1: light-dark(#c62828, #ff8a85);
+  --c2: light-dark(#b45309, #ffb066);
+  --c3: light-dark(#8a6d00, #f2d14e);
+  --c4: light-dark(#2e7d32, #7fd08a);
+  --c5: light-dark(#00796b, #5fd0c4);
+  --c6: light-dark(#1d4ed8, #8ab0ff);
+  --c7: light-dark(#7b1fa2, #d79bf0);
+  --c8: light-dark(#77717d, #9a94a2);
+  --c9: light-dark(#d01c78, #ff8cc6);
+  --c10: light-dark(#7a4a24, #cfa27c);
+  --h1: light-dark(#ffd0cd, #7a2f2c);
+  --h2: light-dark(#ffdcb5, #7a4a17);
+  --h3: light-dark(#fff19a, #6b5a00);
+  --h4: light-dark(#cbf0c8, #2b5e30);
+  --h5: light-dark(#bdeee8, #1b5b54);
+  --h6: light-dark(#cfe0ff, #2b4682);
+  --h7: light-dark(#ecd2f7, #5d2f73);
+  --h8: light-dark(#e3e0e6, #4b4753);
+  --h9: light-dark(#ffcbe6, #7c2a57);
+  --h10: light-dark(#e6d0bb, #59412d);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+:root[data-tone='light'] {
+  color-scheme: light;
+}
+:root[data-tone='dark'] {
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.6 var(--font, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif);
+  overflow-x: clip;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 1px solid var(--dim);
+  outline-offset: 1px;
+}
+#q:focus-visible {
+  outline: 0;
+  border-color: var(--dim);
+}
+[contenteditable]:focus {
+  outline: 0;
+}
+svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+.c1 {
+  color: var(--c1);
+}
+.c2 {
+  color: var(--c2);
+}
+.c3 {
+  color: var(--c3);
+}
+.c4 {
+  color: var(--c4);
+}
+.c5 {
+  color: var(--c5);
+}
+.c6 {
+  color: var(--c6);
+}
+.c7 {
+  color: var(--c7);
+}
+.c8 {
+  color: var(--c8);
+}
+.c9 {
+  color: var(--c9);
+}
+.c10 {
+  color: var(--c10);
+}
+.h1 {
+  background: var(--h1);
+}
+.h2 {
+  background: var(--h2);
+}
+.h3 {
+  background: var(--h3);
+}
+.h4 {
+  background: var(--h4);
+}
+.h5 {
+  background: var(--h5);
+}
+.h6 {
+  background: var(--h6);
+}
+.h7 {
+  background: var(--h7);
+}
+.h8 {
+  background: var(--h8);
+}
+.h9 {
+  background: var(--h9);
+}
+.h10 {
+  background: var(--h10);
+}
+::highlight(tag) {
+  color: var(--tag);
+}
+::highlight(date) {
+  color: var(--dim);
+}
+::highlight(tagh) {
+  text-decoration: underline;
+}
+::highlight(tag1) {
+  background-color: var(--h1);
+  color: var(--ink);
+}
+::highlight(tag2) {
+  background-color: var(--h2);
+  color: var(--ink);
+}
+::highlight(tag3) {
+  background-color: var(--h3);
+  color: var(--ink);
+}
+::highlight(tag4) {
+  background-color: var(--h4);
+  color: var(--ink);
+}
+::highlight(tag5) {
+  background-color: var(--h5);
+  color: var(--ink);
+}
+::highlight(tag6) {
+  background-color: var(--h6);
+  color: var(--ink);
+}
+::highlight(tag7) {
+  background-color: var(--h7);
+  color: var(--ink);
+}
+::highlight(tag8) {
+  background-color: var(--h8);
+  color: var(--ink);
+}
+::highlight(tag9) {
+  background-color: var(--h9);
+  color: var(--ink);
+}
+::highlight(tag10) {
+  background-color: var(--h10);
+  color: var(--ink);
+}
+::highlight(url) {
+  text-decoration: underline;
+  color: var(--c6);
+}
+::highlight(ref) {
+  text-decoration: underline dotted var(--dim);
+}
+::highlight(hit) {
+  background-color: var(--h3);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

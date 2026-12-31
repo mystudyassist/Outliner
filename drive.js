@@ -125,15 +125,20 @@ const Drive = (() => {
     const mon = today.slice(0, 7), md = fs.filter(x => x.appProperties?.k === 'm'); if (!md.some(x => x.appProperties.d === mon) && app()) { await create(`읽기용 ${mon}.md`, { k: 'm', d: mon }, new TextEncoder().encode(app().md()), 'text/markdown'); for (const x of md.sort((a, b) => a.appProperties.d < b.appProperties.d ? 1 : -1).slice(11)) await trash(x.id); }
   };
 
-  /* ---------- 성경 원문: 파일 하나. 나중에 고른 쪽이 남는다 ---------- */
-  let bibT = 0;
-  const bible = async () => {
-    if (Date.now() - bibT < 3e5) return; const t0 = bibT = Date.now();
-    try { const L = await Store.bible(), fs = (await inFolder(" and appProperties has { key='k' and value='b' }")).sort((a, b) => b.appProperties.at - a.appProperties.at), top = fs[0], at = top ? +top.appProperties.at : 0, mine = L?.i.at || 0; let keep = top;
-      if (mine > at) { const x = await Store.bible(true); keep = await create(`성경 원문 ${day()}.json.gz`, { k: 'b', at: String(x.i.at) }, await zip({ app: 'my-outliner', v: 1, i: x.i, V: x.V || null }), 'application/gzip'); }
-      else if (at > mine) { const x = await read(top.id); if (x.i?.at !== at || (!x.i.none && !(typeof x.V === 'string' && Object.keys(JSON.parse(x.V)).length === x.i.v))) throw new Error('bible'); const now = (await Store.bible())?.i.at || 0; if (now === mine) { await Store.setBible(x.i, x.V); await app()?.bible(); } else bibT = 0; }
+  /* ---------- 라이브러리(성경 원문, 스트롱 자료): 자료마다 파일 하나. 나중에 고른 쪽이 남는다 ---------- */
+  const count = o => Object.keys(o || {}).length;
+  const LIB = {
+    bible: { k: 'b', name: '성경 원문', t: 0, get: f => Store.bible(f), set: (i, V) => Store.setBible(i, V), ok: (i, V) => count(V) === i.v, tell: () => app()?.bible?.() },
+    strong: { k: 'x', name: '스트롱 자료', t: 0, get: f => Store.strong(f), set: (i, V) => Store.setStrong(i, V), ok: (i, V) => count(V.V) === i.v && count(V.E) === i.e, tell: () => app()?.strong?.() },
+  };
+  const library = async B => {
+    if (Date.now() - B.t < 3e5) return; const t0 = B.t = Date.now();
+    try { const L = await B.get(), fs = (await inFolder(` and appProperties has { key='k' and value='${B.k}' }`)).sort((a, b) => b.appProperties.at - a.appProperties.at), top = fs[0], at = top ? +top.appProperties.at : 0, mine = L?.i.at || 0; let keep = top;
+      if (mine > at) { const x = await B.get(true); keep = await create(`${B.name} ${day()}.json.gz`, { k: B.k, at: String(x.i.at) }, await zip({ app: 'my-outliner', v: 1, i: x.i, V: x.V || null }), 'application/gzip'); }
+      else if (at > mine) { const x = await read(top.id); if (x.i?.at !== at || (!x.i.none && !(typeof x.V === 'string' && B.ok(x.i, JSON.parse(x.V))))) throw new Error(B.name); const now = (await B.get())?.i.at || 0; if (now === mine) { await B.set(x.i, x.V); await B.tell(); } else B.t = 0; }
       for (const f of fs) if (f.id !== keep?.id && +f.appProperties.at < Math.max(mine, at)) await trash(f.id);
-    } catch (e) { if (bibT === t0) bibT = 0; if (['off', 'auth', 'full'].includes(e.k)) throw e; bibT = Date.now(); console.warn(e); } };
+    } catch (e) { if (B.t === t0) B.t = 0; if (['off', 'auth', 'full'].includes(e.k)) throw e; B.t = Date.now(); console.warn(e); } };
+  const again = B => { B.t = 0; return ls.get('on') && !['ask', 'auth'].includes(state) ? run() : null; };
 
   /* ---------- 처음 연결 ---------- */
   const first = async () => {
@@ -152,7 +157,7 @@ const Drive = (() => {
   /* ---------- 돌리기와 상태 ---------- */
   let state = 'idle', ask = null, pick = null, last = 0, msg = '', timer = 0, going = null, more = false, wait = 0;
   const show = (s, m = '') => { state = s; msg = m; app()?.sync(); };
-  const cycle = async () => { await open(); await loadSt(); await app()?.flush(); if (!st) await first(); for (let k = 0; k < 8; k++) { const meta = await local(), r = await fresh(); if (r) { if (!await merge(r, meta)) { await app()?.flush(); } continue; } if (st.pend.length) { if (await push()) { const x = await Store.rev(); if (x !== st.lrev) continue; break; } continue; } break; } await tidy(); await bible(); };
+  const cycle = async () => { await open(); await loadSt(); await app()?.flush(); if (!st) await first(); for (let k = 0; k < 8; k++) { const meta = await local(), r = await fresh(); if (r) { if (!await merge(r, meta)) { await app()?.flush(); } continue; } if (st.pend.length) { if (await push()) { const x = await Store.rev(); if (x !== st.lrev) continue; break; } continue; } break; } await tidy(); await library(LIB.bible); await library(LIB.strong); };
   const run = () => {
     if (going) { more = true; return going; } clearTimeout(timer); if (!ls.get('on')) return Promise.resolve();
     return going = (async () => { const go = async () => { if (state !== 'ok') show('busy'); try { do { more = false; await cycle(); } while (more); last = Date.now(); wait = 0; ls.set('last', last); ask = null; show('ok'); } catch (e) { more = false; wait = Math.min(wait ? wait * 2 : 8000, 3e5); show(e.k || 'err', e.message); if (!e.k) console.error(e); } }; if (navigator.locks) await navigator.locks.request(LS, { ifAvailable: true }, l => l && go()); else await go(); })().finally(() => { going = null; plan(); });
@@ -170,7 +175,7 @@ const Drive = (() => {
   return {
     start, run, connect: () => leaveFor(ls.get('on') ? '' : 'select_account'), get state() { return state; }, get ask() { return ask; }, get msg() { return msg; }, get mail() { return ls.get('on')?.mail || ''; }, get last() { return last || ls.get('last') || 0; },
     label: () => state === 'ok' ? '연결됨' : TXT[state] || '', bad: () => ['auth', 'ask', 'full', 'gone', 'err'].includes(state), okDel: n => ls.set('okdel', (ls.get('okdel') || 0) + n),
-    bible: () => { bibT = 0; return ls.get('on') && !['ask', 'auth'].includes(state) ? run() : null; },
+    bible: () => again(LIB.bible), strong: () => again(LIB.strong),
     choose: h => { pick = h; ask = null; state = 'busy'; return run(); },
     answer: async yes => { ask = null; state = 'busy'; if (yes) ls.set('okdel', 1e9); else { await open(); await loadSt(); await app().flush(); const meta = await local(), d = st.pend.filter(i => !L.get(i)), B = await base(d), puts = [...B.values()].filter(Boolean), got = await Store.write(st.lrev, puts, [], meta); if (got) chan?.postMessage(got); } return run(); },
     off: async () => { const t = token(); for (const k of ['on', 'tok', 'last', 'okdel', 'jump']) ls.set(k, null); clearTimeout(timer); await going; try { await open(); st = null; const x = db.transaction(['base', 'st'], 'readwrite'); x.objectStore('base').clear(); x.objectStore('st').clear(); await done(x); } catch { } show('none'); },

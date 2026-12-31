@@ -1,0 +1,222 @@
+/* 성구 검색과 성구 고르기 */
+#vx {
+  margin: 0 0 20px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+#vx p {
+  margin: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#vx .v {
+  padding: 4px 0;
+}
+#vx .v b,
+#vx .u b {
+  margin-right: 8px;
+  font-weight: 600;
+}
+#vx button {
+  text-align: left;
+}
+#vx .f {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--dim);
+  font-size: 14px;
+}
+#vx .f::before {
+  content: '›';
+  width: 10px;
+  transition: transform 0.12s;
+}
+#vx .f[aria-expanded='true']::before {
+  transform: rotate(90deg);
+}
+#vx .f:hover {
+  color: var(--ink);
+}
+#vx .w {
+  display: grid;
+  grid-template-columns: 116px 128px 58px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: baseline;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 15px;
+}
+#vx .w:is(:hover, [aria-expanded='true']) {
+  background: var(--side);
+}
+#vx .w small {
+  font-size: 13px;
+  color: var(--dim);
+}
+#vx .w i {
+  font-style: normal;
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#vx .w span {
+  overflow-wrap: anywhere;
+}
+#vx .o {
+  margin: 4px 0 10px 4px;
+  padding: 4px 0 4px 16px;
+  border-left: 2px solid var(--line);
+  font-size: 15px;
+}
+#vx .o .d {
+  color: var(--dim);
+  font-size: 14px;
+  margin-top: 4px;
+}
+#vx .o .n {
+  margin-top: 8px;
+  font-size: 14px;
+}
+#vx .o a {
+  color: var(--c6);
+}
+#vx .pg .hw {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+#vx .hw b {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#vx .hw span,
+#vx .hw small,
+#vx .pg .d {
+  color: var(--dim);
+  font-size: 14px;
+}
+#vx .pg .d,
+#vx .pg .n {
+  margin-top: 4px;
+  font-size: 14px;
+}
+#vx .pg a {
+  color: var(--c6);
+}
+#vx .lk {
+  color: var(--c6);
+  text-decoration: underline;
+}
+#vx .g {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+#vx .g .pill {
+  min-height: 30px;
+  padding: 2px 12px;
+  font-size: 13px;
+}
+#vx .u {
+  display: block;
+  width: 100%;
+  padding: 4px 0;
+  word-break: keep-all;
+}
+#vx .u:hover b {
+  text-decoration: underline;
+}
+#vx mark {
+  background: var(--h3);
+  color: inherit;
+}
+@media (max-width: 700px) {
+  #vx .w {
+    grid-template-columns: minmax(0, 96px) minmax(0, 104px) minmax(0, 1fr);
+    padding: 7px 8px;
+  }
+  #vx .w small {
+    display: none;
+  }
+  #vx .w i {
+    font-size: 14px;
+  }
+  #vx .f {
+    min-height: 42px;
+    font-size: 15px;
+  }
+  #vx {
+    margin-inline: 6px;
+  }
+  #vx .g .pill {
+    min-height: 36px;
+  }
+  #vx .u {
+    padding: 7px 0;
+  }
+}
+#versep {
+  width: min(330px, calc(100vw - 20px));
+  max-height: 94vh;
+  padding: 10px;
+  border-radius: 10px;
+}
+dialog[open]#versep {
+  display: block;
+  overflow: auto;
+}
+#versep h3 {
+  margin: 6px 4px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+}
+#versep .vh {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  min-height: 36px;
+}
+#versep .vh button:first-child {
+  width: 36px;
+  height: 36px;
+  font-size: 20px;
+  color: var(--dim);
+}
+#versep .vh .pill {
+  margin-left: auto;
+  font-weight: 400;
+}
+#versep .vg {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+}
+#versep .vg button {
+  height: 32px;
+  border-radius: 6px;
+  font-size: 14px;
+  text-align: center;
+}
+#versep .vg button:hover {
+  background: var(--side);
+}
+#versep .vg .on {
+  background: var(--ink) !important;
+  color: var(--bg);
+}
+@media (pointer: coarse) {
+  #versep .vg button {
+    height: 40px;
+  }
+}
