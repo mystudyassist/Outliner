@@ -110,14 +110,12 @@ const pull = async () => {
 };
 // 합친 뒤 부모와 자식이 서로 맞는지 살핀다
 const repair = ids => {
-  const kids = new Map(), kid = p => { let s = kids.get(p); if (!s) kids.set(p, s = new Set(N[p].c)); return s; }, push = (p, i) => { if (kid(p).has(i)) return; mark(p, cp(N[p])); N[p].c.push(i); kid(p).add(i); };
-  const root = i => { mark(i, cp(N[i])); N[i].p = 'root'; push('root', i); };
+  const root = i => { mark(i, cp(N[i])); mark('root', cp(N.root)); N[i].p = 'root'; if (!N.root.c.includes(i)) N.root.c.push(i); };
   for (const i of ids) { const n = N[i]; if (!n || i === 'root') continue; if (!N[n.p] || N[n.p].m) { root(i); continue; } const seen = new Set([i]); for (let x = N[n.p]; x && x.id !== 'root'; x = N[x.p]) { if (seen.has(x.id)) { root(i); break; } seen.add(x.id); } }
-  for (const i of ids) { const n = N[i]; if (n && i !== 'root') push(n.p, i); }
-  for (const i of new Set([...ids, 'root'])) { const n = N[i]; if (!n) continue; const s = new Set(), c = n.c.filter(x => N[x] && N[x].p === i && !s.has(x) && s.add(x)); if (c.length !== n.c.length) { mark(i, cp(n)); n.c = c; } }
+  for (const i of ids) { const n = N[i]; if (!n) continue; if (i !== 'root' && !N[n.p].c.includes(i)) { mark(n.p, cp(N[n.p])); N[n.p].c.push(i); } }
+  for (const i of new Set([...ids, 'root'])) { const n = N[i]; if (!n) continue; const c = n.c.filter((x, k) => N[x] && N[x].p === i && n.c.indexOf(x) === k); if (c.length !== n.c.length) { mark(i, cp(n)); n.c = c; } }
 };
-const BIG = 2000, save = () => { gen++; clearTimeout(saveT); saveT = setTimeout(flush, dirty.size > BIG ? 0 : 250); };
-addEventListener('beforeunload', e => { if ((saveT || busy) && dirty.size + (flying ? flying.size : 0) > BIG) { flush(); e.preventDefault(); } });
+const save = () => { gen++; clearTimeout(saveT); saveT = setTimeout(flush, 250); };
 const leave = () => { if (!saveT && !busy) return; if (idb) try { const all = new Map([...dirty, ...(flying || [])]); if (all.size) localStorage.setItem(JKEY + ':' + TAB, J({ v: 2, i: [...all].map(([id, b]) => [id, b, N[id] || null]) })); } catch { } flush(); };
 addEventListener('pagehide', leave); document.addEventListener('visibilitychange', () => document.hidden ? leave() : poke()); addEventListener('pageshow', () => poke()); addEventListener('focus', () => poke()); if (!chan) setInterval(() => document.hidden || poke(), 4000);
 let ime = false; document.addEventListener('compositionstart', () => { ime = true; }); document.addEventListener('compositionend', () => { ime = false; });
@@ -284,8 +282,7 @@ const render = f => {
   if (f && f.k && act && act.$o && act.dataset.k !== f.k && f.k !== '@' && act.dataset.k !== '@' && f.k.split('/').pop() === act.$o.raw.id) { els.delete(act.dataset.k); const old = els.get(f.k); if (old) old.remove(); els.set(f.k, act); }
   if (f && f.k) { const i = rows.findIndex(o => o.k === f.k); if (i >= limit) limit = i + 100; }
   const show = rows.slice(0, limit), want = new Set(show.map(o => o.k));
-  const gone = [...els].filter(([k]) => !want.has(k)); if (gone.length > 200 && window.CSS && CSS.highlights) for (const h of CSS.highlights.values()) h.clear();
-  for (const [k, e] of gone) { els.delete(k); e.remove(); }
+  for (const [k, e] of els) if (!want.has(k)) { els.delete(k); e.remove(); }
   const keepEl = act && list.contains(act) ? act : null; let cur = list.firstChild;
   for (const o of show) {
     let e = els.get(o.k); if (!e) els.set(o.k, e = make()); paint(e, o);
@@ -398,28 +395,18 @@ const style = (key, val) => { // 고른 글자, 없으면 항목 전체
       return { t: x.t, m }; }), ...cut(r, b)]);
     return sel || !c ? { k: null } : { k: c.o.k, s: c.s, e: c.e }; });
 };
-// 1만 줄이 넘으면 묻고, 10만 줄이 넘으면 넣지 않는다
-const MAXN = 100000; let okBig = null;
-const tooBig = (txt, again) => {
-  if (txt === okBig || txt.length < 10000) { okBig = null; return false; } let n = 1; for (let i = -1; (i = txt.indexOf('\n', i + 1)) >= 0;) n++; if (n <= 10000) return false;
-  const no = n > MAXN, c = n.toLocaleString(); panel(no ? '너무 큰 자료입니다' : `${c}줄을 붙여 넣을까요?`, `<div id="ex"><p id="lkT"></p><div id="lkB"><button class="pill" id="lkN">${no ? '닫기' : '취소'}</button>${no ? '' : '<button class="pill on" id="lkY">붙여 넣기</button>'}</div></div>`);
-  $('lkT').textContent = no ? `${c}줄은 한 번에 넣을 수 없습니다. 앱이 멈추지 않도록 10만 줄까지만 받습니다. 노트는 그대로입니다.` : '노트가 많아지면 여는 데 시간이 더 걸립니다. 되돌리기로 취소할 수 있습니다.';
-  $('lkN').onclick = () => $('panel').close(); if (!no) $('lkY').onclick = () => { $('panel').close(); okBig = txt; again(); }; $('lkN').focus(); return true;
-};
 const paste = (txt, c) => {
-  if (tooBig(txt, () => paste(txt, c))) return;
   txt = tidy(txt);
-  if (clip && clip.text.trim() === txt.trim()) { const o = c.o, k = clip; return run(() => { const top = o.k === '@'; let pid = top ? zoom : o.pid, i = top ? 0 : N[pid].c.indexOf(o.raw.id) + 1, lastId, firstId; const by = new Map(k.data.map(d => [d.id, d])); for (const id of k.ids) { if (k.mirror) { const r = real(id); if (!r) continue; lastId = mirrorOf(r.id, pid, i++); } else { lastId = load(by.get(id), by, pid); give(lastId, pid, i++); } firstId ||= lastId; keep.add(lastId); } if (k.data.length > 200) lastId = firstId; if (!lastId) return { k: o.k }; if (!top && !o.r.t && !o.has && !o.raw.m) kill(o.raw.id); return { k: (top ? '' : o.pk) + '/' + lastId }; }); }
+  if (clip && clip.text.trim() === txt.trim()) { const o = c.o, k = clip; return run(() => { const top = o.k === '@'; let pid = top ? zoom : o.pid, i = top ? 0 : N[pid].c.indexOf(o.raw.id) + 1, lastId; for (const id of k.ids) { if (k.mirror) { const r = real(id); if (!r) continue; lastId = mirrorOf(r.id, pid, i++); } else { lastId = load(k.data.find(d => d.id === id), k.data, pid); give(lastId, pid, i++); } keep.add(lastId); } if (!lastId) return { k: o.k }; if (!top && !o.r.t && !o.has && !o.raw.m) kill(o.raw.id); return { k: (top ? '' : o.pk) + '/' + lastId }; }); }
   const ls = txt.replace(/\r/g, '').split('\n').filter(l => l.trim()); if (!ls.length) return;
   if (ls.length === 1) { const u = ls[0].trim(); if (/^https?:\/\/\S+$/.test(u) && c.e > c.s) return style('a', u); return insertText(c, ls[0]); }
   run(() => { const o = c.o, top = o.k === '@', st = [{ w: -1, id: top ? zoom : o.pid }]; let i = top ? 0 : N[o.pid].c.indexOf(o.raw.id) + 1, f; const base = st[0].id;
-    for (const l of ls) { const m = l.match(/^([\s]*)(?:[-*•]\s+)?(\[[ xX]\]\s)?(.*)$/), w = m[1].replace(/\t/g, '    ').length; while (st.length > 1 && st[st.length - 1].w >= w) st.pop(); const p = st[st.length - 1].id, hd = m[3].match(/^(#{1,3}|>) (.+)$/), n = put(mk(p, { t: esc(hd ? hd[2] : m[3]) })); if (hd) n.y = LEAD[hd[1]]; if (m[2]) { n.y = 'todo'; if (/x/i.test(m[2])) n.d = 1; } if (p === base && st.length === 1) { give(n.id, p, i++); if (!f || ls.length <= 200) f = n.id; keep.add(n.id); } else give(n.id, p, -1); st.push({ w, id: n.id }); }
+    for (const l of ls) { const m = l.match(/^([\s]*)(?:[-*•]\s+)?(\[[ xX]\]\s)?(.*)$/), w = m[1].replace(/\t/g, '    ').length; while (st.length > 1 && st[st.length - 1].w >= w) st.pop(); const p = st[st.length - 1].id, hd = m[3].match(/^(#{1,3}|>) (.+)$/), n = put(mk(p, { t: esc(hd ? hd[2] : m[3]) })); if (hd) n.y = LEAD[hd[1]]; if (m[2]) { n.y = 'todo'; if (/x/i.test(m[2])) n.d = 1; } if (p === base && st.length === 1) { give(n.id, p, i++); f = n.id; keep.add(n.id); } else give(n.id, p, -1); st.push({ w, id: n.id }); }
     if (!top && !o.r.t && !o.has && !o.raw.m) kill(o.raw.id); return { k: (top ? '' : o.pk) + '/' + f }; });
 };
 let clip = null;
 // 값만 붙여넣기: 단계만 남기고 색, 형식, 완료, 미러는 뺀다. 빈 노드면 그 자리에, 아니면 바로 아래에
 const pasteV = (txt, o) => {
-  if (tooBig(txt, () => pasteV(txt, o))) return;
   const ls = tidy(txt).replace(/\r/g, '').split('\n').filter(l => l.trim()), h = quiet; if (!ls.length) return toast('붙여 넣을 글이 없습니다'); let n = 0;
   quiet = touch && !ctx(); run(() => { const empty = !o.r.t && !o.r.n && !o.has && !o.raw.m, st = [{ w: -1, id: o.pid }]; let i = N[o.pid].c.indexOf(o.raw.id) + 1, f;
     for (const l of ls) { const m = l.match(/^(\s*)(?:[-*•]\s+(?:\[[ xX]\]\s)?)?(.*)$/), w = m[1].replace(/\t/g, '    ').length; while (st.length > 1 && st[st.length - 1].w >= w) st.pop(); const p = st[st.length - 1].id, x = put(mk(p, { t: esc(m[2]) })); if (st.length === 1) { give(x.id, p, i++); f ||= x.id; } else give(x.id, p, -1); keep.add(x.id); st.push({ w, id: x.id }); n++; }
@@ -431,7 +418,7 @@ const cutLinks = (o, f = null) => {
     if (ln) ed(id).t = ser(runsOf(N[id].t).map(q => { const m = { ...q.m }; delete m.a; return { t: q.t, m }; })); return f && { k: o.k === '@' ? '@' : o.pk + '/' + id }; });
   toast(mir && ln ? '링크와 미러 연결을 끊었습니다' : mir ? '미러 연결을 끊었습니다' : '링크를 풀었습니다');
 };
-const load = (d, all, pid) => { const n = put({ ...d, id: uid(), p: pid, c: [] }); n.c = d.c.map(i => load(all.get(i), all, n.id)); return n.id; };
+const load = (d, all, pid) => { const n = put({ ...d, id: uid(), p: pid, c: [] }); n.c = d.c.map(i => load(all.find(x => x.id === i), all, n.id)); return n.id; };
 const outText = (id, d = 0) => { const r = real(id); let s = '  '.repeat(d) + '- ' + (r.d ? '[x] ' : r.y === 'todo' ? '[ ] ' : '') + text(r).p + '\n'; if (r.n) s += r.n.split('\n').map(l => '  '.repeat(d + 1) + l + '\n').join(''); if (!N[id].m) for (const c of r.c) s += outText(c, d + 1); return s; };
 // 마크다운으로 바꾸기: 형식(H1, To-Do…)과 글자 모양, 색까지
 const HEX = { c: ['#c62828', '#b45309', '#8a6d00', '#2e7d32', '#00796b', '#1d4ed8', '#7b1fa2', '#77717d', '#d01c78', '#7a4a24'], h: ['#ffd0cd', '#ffdcb5', '#fff19a', '#cbf0c8', '#bdeee8', '#cfe0ff', '#ecd2f7', '#e3e0e6', '#ffcbe6', '#e6d0bb'] };
@@ -619,7 +606,6 @@ const opml = id => {
 const tidy = t => t.replace(/[\u200b\u2060\ufeff\u00ad]/g, '').replace(/[\u00a0\u2000-\u200a\u202f\u3000]/g, ' ');
 const importTrees = files => { // files: [{name, tree}] 지금 보는 노드 맨 아래에 넣는다
   let first, total = 0; const made = [], ids = {}, pid = zoom; const all = files.reduce((s, f) => s + Outline.count(f.tree), 0);
-  if (all > MAXN) return toast(`${all.toLocaleString()}개는 너무 많아 넣지 않았습니다. 한 번에 10만 개까지 가져올 수 있습니다.`, 6000);
   run(() => {
     const add = (p, x, top) => { x.r.forEach(q => { q.t = tidy(q.t); }); const n = put(mk(p, { t: ser(x.r), n: tidy(x.n || '') })); if (x.y) n.y = x.y; if (x.d) n.d = 1; if (x.id) ids[x.id] = n.id; made.push([n, x]); total++; n.c = x.c.map(c => add(n.id, c)); if (n.c.length && all > 150 && !(top && files.length === 1)) n.x = 1; return n.id; };
     for (const f of files) { const tops = f.name && (f.tree.length > 1 || files.length > 1) ? [{ r: [{ t: f.name, m: {} }], c: f.tree }] : f.tree; for (const x of tops) { const i = add(pid, x, tops.length === 1); ed(pid).c.push(i); keep.add(i); first ||= i; } }
@@ -637,7 +623,7 @@ const importTrees = files => { // files: [{name, tree}] 지금 보는 노드 맨
   toast(`${total.toLocaleString()}개 노드를 가져왔습니다. 되돌리기로 취소할 수 있습니다.`, 4000);
 };
 // ---- 설정. 폰트, 글자 크기, 화면 모드는 기기마다 따로 기억한다 ----
-const VER = '2026-12-30 (4)', FONTS = [['pret', '프리텐다드', 'sans-serif'], ['dodum', '고운돋움', 'sans-serif'], ['batang', '고운바탕', 'serif'], ['serif', '본명조', 'serif']], SIZES = [['작게', .9], ['보통', 1], ['크게', 1.15]], TONES = [['자동', ''], ['밝게', 'light'], ['어둡게', 'dark']];
+const VER = '2026-12-30 (3)', FONTS = [['pret', '프리텐다드', 'sans-serif'], ['dodum', '고운돋움', 'sans-serif'], ['batang', '고운바탕', 'serif'], ['serif', '본명조', 'serif']], SIZES = [['작게', .9], ['보통', 1], ['크게', 1.15]], TONES = [['자동', ''], ['밝게', 'light'], ['어둡게', 'dark']];
 let look = { f: 'pret', z: 1, m: '' }; try { const l = JSON.parse(localStorage.getItem('my-outliner-look')); if (FONTS.some(f => f[0] === l?.f)) look.f = l.f; if (SIZES.some(z => z[1] === l?.z)) look.z = l.z; if (TONES.some(t => t[1] === l?.m)) look.m = l.m; } catch { }
 const setLook = l => {
   Object.assign(look, l); const f = FONTS.find(x => x[0] === look.f), H = document.documentElement, e = H.style; e.setProperty('--font', `"o-${f[0]}","Apple SD Gothic Neo","Noto Sans KR",${f[2]}`); e.setProperty('--z', look.z);
@@ -1074,7 +1060,7 @@ area.addEventListener('input', e => {
   if (quotes(r, part, e)) return; if (!tagHint(r, 't', p, e)) slash(r, p, e); if (/^insert/.test(e.inputType) && rule(r.$o, p)) return;
   if (p.endsWith('((') || p.endsWith('[[')) picker(p.endsWith('((') ? 'mirror' : 'link', { o: r.$o, trig: c.s, s: c.s });
 });
-area.addEventListener('paste', e => { const c = ctx(); if (!c) return; const t = e.clipboardData.getData('text/plain'); e.preventDefault(); if (c.part === 'n') { if (t.length < 5000) return document.execCommand('insertText', false, t); const s = t.replace(/\r/g, ''), o = c.o; return run(() => { const n = ed(o.r.id); n.n = n.n.slice(0, c.s) + s + n.n.slice(c.e); const at = c.s + s.length; return { k: o.k, part: 'n', s: at, e: at }; }); } const x = ctxOf(c); if (Date.now() - plainAt < 800 && x.o.k !== '@') { plainAt = 0; if (/\n/.test(t.trim())) return pasteV(t, x.o); return insertText(x, tidy(t.trim()).replace(/^[-*•]\s+(\[[ xX]\]\s)?/, ''), {}); } if (linkClip && linkClip.t === t) return insertText(x, linkClip.n, { a: '#' + linkClip.id }); paste(t, x); });
+area.addEventListener('paste', e => { const c = ctx(); if (!c) return; const t = e.clipboardData.getData('text/plain'); e.preventDefault(); if (c.part === 'n') return document.execCommand('insertText', false, t); const x = ctxOf(c); if (Date.now() - plainAt < 800 && x.o.k !== '@') { plainAt = 0; if (/\n/.test(t.trim())) return pasteV(t, x.o); return insertText(x, tidy(t.trim()).replace(/^[-*•]\s+(\[[ xX]\]\s)?/, ''), {}); } if (linkClip && linkClip.t === t) return insertText(x, linkClip.n, { a: '#' + linkClip.id }); paste(t, x); });
 for (const y of ['mousedown', 'click']) area.addEventListener(y, e => { const b = e.target.closest('.tpb'); if (!b || e.button) return; e.preventDefault(); if (picking || sel) return; e.stopPropagation(); if (y === 'click' && Date.now() - pressAt > 400 && Date.now() - swAt > 300) useTpl(b.closest('.row').$o); }, true);
 area.addEventListener('focusout', e => { const r = e.target.closest('.row'); if (r && r.$o && (r.classList.contains('tpl') || /#(template|템플릿)/i.test(r.$t.textContent))) setTimeout(() => { if (r.isConnected && !r.contains(document.activeElement)) paint(r, r.$o); }, 0); });
 const copyEv = cutIt => e => { if (sel) { e.preventDefault(); e.clipboardData.setData('text/plain', setClip(targets(), false)); if (cutIt) A.del(); else toast('복사했습니다'); } else { const c = ctx(); if (!c || c.part === 'n') return; if (c.s === c.e) return; e.preventDefault(); e.clipboardData.setData('text/plain', getSelection().toString()); if (cutIt) { const x = ctxOf(c), r = runsOf(x.o.r.t); run(() => { setText(x.o, [...cut(r, 0, x.s), ...cut(r, x.e)]); return { k: x.o.k, s: x.s }; }); } } };
