@@ -614,6 +614,39 @@ dialog h2 {
   gap: 8px;
   flex-wrap: wrap;
 }
+/* 내보내기 진행바 */
+#ex #exP {
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  font-size: 13px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+#ex #exP[hidden] {
+  display: none;
+}
+#exP i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+#exP b {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--dim);
+}
+#exP span {
+  min-width: 3em;
+  text-align: right;
+}
+#ex #exM {
+  margin: 0;
+  font-size: 13px;
+}
 #panel {
   max-height: 88vh;
 }

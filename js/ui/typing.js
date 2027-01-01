@@ -93,14 +93,16 @@ const backspace = c => {
   const i = rows.indexOf(o),
     p = rows[i - 1],
     r = runsOf(o.r.t);
-  if (o.r.y) {
+  const gone = !len(r) && !o.has && !o.r.n;
+  if (o.r.y && !(gone && /^h[123]$/.test(o.r.y))) {
+    // 빈 제목(H1~H3)은 형식을 풀지 않고 바로 지운다
     run(() => {
       delete ed(o.r.id).y;
       return { k: o.k, s: 0 };
     });
     return true;
   }
-  if (!len(r) && !o.has && !o.r.n) {
+  if (gone) {
     const nx = rows[1];
     delNodes([o.raw.id], () => (p ? { k: p.k } : nx ? { k: nx.k, s: 0 } : zoom === 'root' ? null : { k: '@' }));
     return true;

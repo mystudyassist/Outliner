@@ -34,9 +34,8 @@ const mdRuns = h =>
       return a + o + z;
     })
     .join('');
-const mdText = (id, d = 0, num = 0) => {
-  const r = real(id),
-    y = r.y,
+const mdLine = (r, d, num) => {
+  const y = r.y,
     pad = '    ';
   const t = y === 'code' ? (text(r).p ? '`' + text(r).p + '`' : '') : mdRuns(r.t);
   let s =
@@ -51,6 +50,11 @@ const mdText = (id, d = 0, num = 0) => {
       .split('\n')
       .map(l => pad.repeat(d + 1) + l + '\n')
       .join('');
+  return s;
+};
+const mdText = (id, d = 0, num = 0) => {
+  const r = real(id),
+    s = mdLine(r, d, num);
   return N[id].m && d ? s : s + mdList(r.c, d + 1);
 };
 const mdList = (ids, d = 0) => {
@@ -64,6 +68,17 @@ const mdList = (ids, d = 0) => {
     })
     .join('');
 };
+// 조금씩 만들 때(내보내기 창): 노드 하나마다 글 조각 하나를 내놓는다. 결과는 mdList와 같다
+function* mdGen(ids, d = 0) {
+  let n = 0;
+  for (const i of ids) {
+    const r = real(i);
+    if (!r) continue;
+    n = r.y === 'num' ? n + 1 : 0;
+    yield mdLine(r, d, n);
+    if (!(N[i].m && d)) yield* mdGen(r.c, d + 1);
+  }
+}
 // OPML 글자 모양은 워크플로위처럼 태그로 담는다
 const wfHtml = h =>
   h
@@ -92,21 +107,54 @@ const setClip = (os, mirror) => {
   };
   return clip.text;
 };
-const opml = id => {
+const opmlDoc = id => {
   const x = v => esc(v).replace(/\n/g, '&#10;'),
     need = new Set();
   for (const i in N) {
     if (N[i].m) need.add(N[i].m);
     for (const m of N[i].t.matchAll(/data-n="([^"]*)"/g)) need.add(m[1]);
   }
-  const g = (i, top) => {
+  // 여는 태그(하위 없이), 원본 노드, 미러인지
+  const tag = (i, top) => {
     const n = N[i],
       r = real(i),
       mir = n.m && !top;
-    return `<outline text="${x(wfHtml(r.t))}"${r.n ? ` _note="${x(esc(r.n))}"` : ''}${r.d ? ' _complete="true"' : ''}${r.y ? ` _type="${r.y}"` : ''}${mir ? ` _mirror="${r.id}"` : need.has(r.id) ? ` _id="${r.id}"` : ''}>${mir ? '' : r.c.map(c => g(c)).join('')}</outline>\n`;
+    return [
+      `<outline text="${x(wfHtml(r.t))}"${r.n ? ` _note="${x(esc(r.n))}"` : ''}${r.d ? ' _complete="true"' : ''}${r.y ? ` _type="${r.y}"` : ''}${mir ? ` _mirror="${r.id}"` : need.has(r.id) ? ` _id="${r.id}"` : ''}>`,
+      r,
+      mir,
+    ];
   };
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><title>${x(name(N[id || zoom]))}</title></head><body>\n${(id ? [id] : N[zoom].c).map(c => g(c, !!id)).join('')}</body></opml>`;
+  return {
+    tag,
+    ids: id ? [id] : N[zoom].c,
+    top: !!id,
+    head: `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><title>${x(name(N[id || zoom]))}</title></head><body>\n`,
+    tail: '</body></opml>',
+  };
 };
+const opml = id => {
+  const o = opmlDoc(id),
+    g = (i, top) => {
+      const [a, r, mir] = o.tag(i, top);
+      return `${a}${mir ? '' : r.c.map(c => g(c)).join('')}</outline>\n`;
+    };
+  return o.head + o.ids.map(c => g(c, o.top)).join('') + o.tail;
+};
+// 조금씩 만들 때: 노드마다 여는 태그와 닫는 태그를 따로 내놓는다. 결과는 opml과 같다
+function* opmlGen(id) {
+  const o = opmlDoc(id);
+  function* g(i, top) {
+    if (!N[i] || !real(i)) return;
+    const [a, r, mir] = o.tag(i, top);
+    yield a;
+    if (!mir) for (const c of r.c) yield* g(c);
+    yield '</outline>\n';
+  }
+  yield o.head;
+  for (const c of o.ids) yield* g(c, o.top);
+  yield o.tail;
+}
 // 보이지 않는 글자(단어 사이 0폭 칸 등)는 검색을 방해하므로 빼고, 특수한 칸은 보통 띄어쓰기로
 const tidy = t => t.replace(/[\u200b\u2060\ufeff\u00ad]/g, '').replace(/[\u00a0\u2000-\u200a\u202f\u3000]/g, ' ');
 const readOutline = t => {

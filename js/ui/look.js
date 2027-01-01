@@ -1,10 +1,11 @@
 /* 폰트, 글자 크기, 화면 모드. 기기마다 따로 기억한다 */
-const VER = '2027-01-01 (23)',
+const VER = '2027-01-01 (27)',
   FONTS = [
     ['pret', '프리텐다드', 'sans-serif'],
     ['dodum', '고운돋움', 'sans-serif'],
     ['batang', '고운바탕', 'serif'],
     ['serif', '본명조', 'serif'],
+    ['plex', 'IBM Plex Sans KR', 'sans-serif'],
   ],
   SIZES = [
     ['작게', 0.9],

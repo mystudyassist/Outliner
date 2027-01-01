@@ -10,7 +10,23 @@ let baseLo = {},
   focAt = 0,
   gone = 0,
   pin = false;
-const lowY = () => Math.min(innerHeight, seenB, vv ? vv.offsetTop + vv.height : Infinity);
+// 고정 요소의 실제 바닥. 아이폰(특히 iOS 26)은 innerHeight가 고정 요소 바닥과 어긋나 버튼 줄이 키보드와 떨어지므로 직접 잰다
+const fixB = () => (touch && !FRAMED && $('eye')?.getBoundingClientRect().bottom) || innerHeight;
+// 아이폰은 키보드를 띄운 채 스크롤하면 고정 요소가 화면과 함께 밀리고 알림(vv scroll)이 늦게 온다.
+// 그래서 키보드가 떠 있는 동안 매 화면마다 보이는 화면 자리를 보고 바로 따라가며, 스크롤로 움직일 때는 미끄러지는 효과를 끈다
+const IOS = /iPhone|iPad|iPod/.test(navigator.platform) || (navigator.platform === 'MacIntel' && touch);
+let lastVT = 0,
+  lastVH = 0,
+  loop = 0;
+const follow = () => {
+  if (!kbUp || !vv) return (loop = 0);
+  loop = requestAnimationFrame(follow);
+  if (vv.offsetTop !== lastVT || vv.height !== lastVH) place();
+};
+// 키보드가 가린 높이. 아이폰은 스크롤하면 보이는 화면이 밀려(offsetTop) 바닥 위치로는 잴 수 없으므로 보이는 높이로 잰다
+let baseH = {};
+const kbGap = o => (IOS && vv && !FRAMED ? (baseH[o] || 0) - vv.height : (baseLo[o] || 0) - lowY());
+const lowY = () => Math.min(fixB(), seenB, vv ? vv.offsetTop + vv.height : Infinity);
 if (touch) {
   const w = document.createElement('i');
   w.id = 'eye';
@@ -51,7 +67,8 @@ const place = () => {
     H = document.documentElement;
   if (!c) lastLo = 0;
   if (!c) baseLo[o] = Math.max(kbUp ? baseLo[o] || 0 : 0, lo);
-  const up = !!c && (baseLo[o] || 0) - lo > 120;
+  if (!c && vv) baseH[o] = Math.max(kbUp ? baseH[o] || 0 : 0, vv.height);
+  const up = !!c && kbGap(o) > 120;
   if (up) {
     kbUp = kbSeen = true;
     clearTimeout(gone);
@@ -60,7 +77,7 @@ const place = () => {
     gone = setTimeout(() => {
       gone = 0;
       const c = ctx();
-      if ((baseLo[o] || 0) - lowY() > 120) return;
+      if (kbGap(o) > 120) return;
       kbUp = false;
       if (c && !$('panel').open) {
         hideFmt();
@@ -89,7 +106,13 @@ const place = () => {
     if (!was) see();
   } else {
     b.style.top = '';
-    b.style.transform = `translateY(${-Math.max(0, Math.round(innerHeight - lo))}px)`;
+    const vt = vv ? vv.offsetTop : 0,
+      vh = vv ? vv.height : 0;
+    b.style.transition = up && Math.abs(vh - lastVH) < 1 && vt !== lastVT ? 'none' : '';
+    lastVT = vt;
+    lastVH = vh;
+    if (up && IOS && !FRAMED && !loop) loop = requestAnimationFrame(follow);
+    b.style.transform = `translateY(${-Math.max(0, Math.round(fixB() - lo))}px)`;
   }
   H.style.setProperty('--sb', (wait ? Math.round(innerHeight * 0.44) + 64 : Math.round(innerHeight - lo) + 64) + 'px');
   if (up) requestAnimationFrame(() => reveal(lowY()));
