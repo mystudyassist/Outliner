@@ -133,6 +133,6 @@ const menu = o => {
     l.append(row(c, t, k && !touch && !(o && c === 'export') ? nice(keyOf(c)) : '', v));
   }
   const e = o && elOf(o.k);
-  if (o?.k !== '@') e?.classList.add('mo');
+  e?.classList.add('mo');
   popAt($('panel'), (o ? e?.querySelector('.dots') || e : $('moreB'))?.getBoundingClientRect(), !o);
 };

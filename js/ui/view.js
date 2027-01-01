@@ -108,8 +108,12 @@ const render = f => {
   shutSw();
   mirCache = null;
   if (!N[zoom] || N[zoom].m) zoom = 'root';
+  if (page) zoom = 'root';
   hits = 0;
-  rows = walk(zoom, '', 0, [zoom], []);
+  document.body.classList.toggle('pg', !!page);
+  rows = page
+    ? safe(() => page.rows()) || []
+    : [...(zoom === 'root' && !Q ? TOPS.flatMap(f => safe(f) || []) : []), ...walk(zoom, '', 0, [zoom], [])];
   // 초점 항목이 자리를 옮기면 같은 요소를 그대로 써서 키보드와 한글 조합이 끊기지 않게 한다
   const act = document.activeElement?.closest?.('.row');
   if (
@@ -163,7 +167,7 @@ const render = f => {
   }
   // 제목
   let h = head.firstChild;
-  if (zoom === 'root') {
+  if (zoom === 'root' || page) {
     if (h) h.remove();
   } else {
     if (!h) {
@@ -175,21 +179,26 @@ const render = f => {
   }
   // 위치, 검색 안내
   const up = [];
-  for (let n = N[zoom]; n; n = N[n.p]) up.unshift(n);
+  for (let n = N[zoom]; n; n = N[n.p]) up.unshift(['#' + (n.id === 'root' ? 'home' : n.id), name(n)]);
+  if (page) up.push(...page.crumb);
   const c = $('crumb');
-  const sig = up.map(n => n.id + name(n)).join();
+  const sig = up.join();
   if (c.$s !== sig) {
     c.$s = sig;
     c.replaceChildren(
-      ...up.map(n => {
+      ...up.map(([h, t]) => {
         const a = document.createElement('a');
-        a.href = '#' + (n.id === 'root' ? 'home' : n.id);
-        a.textContent = name(n);
+        a.href = h;
+        a.textContent = t;
         return a;
       }),
     );
     fitCrumb();
-    document.title = zoom === 'root' ? '내 아웃라이너' : name(N[zoom]) + (N[zoom].p === 'root' ? '' : ' · ' + name(N[N[zoom].p]));
+    document.title = page
+      ? page.title
+      : zoom === 'root'
+        ? '내 아웃라이너'
+        : name(N[zoom]) + (N[zoom].p === 'root' ? '' : ' · ' + name(N[N[zoom].p]));
   }
   $('q').placeholder = zoom === 'root' ? '전체에서 검색' : '이 항목 안에서 검색';
   shownQ = Q ? q : '';
@@ -210,6 +219,7 @@ const render = f => {
   $('starB').firstChild.style.fill = star.includes(zoom) ? 'currentColor' : 'none';
   $('starB').style.color = star.includes(zoom) ? 'var(--acc)' : '';
   $('starB').style.display = zoom === 'root' ? 'none' : '';
+  $('add').hidden = !!page && !page.add;
   chips();
   if (f && f.k && !quiet) focus(f);
   marks();
@@ -220,7 +230,7 @@ const render = f => {
 };
 const backs = () => {
   const b = $('back');
-  if (zoom === 'root' || Q) {
+  if (zoom === 'root' || Q || page) {
     b.hidden = true;
     return;
   }

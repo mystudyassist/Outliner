@@ -64,6 +64,7 @@ if (touch) {
     const r = e.target.closest('#list .row');
     if (
       !r ||
+      r.$o?.virt ||
       SW ||
       picking ||
       sel ||
@@ -82,7 +83,7 @@ if (touch) {
       go: false,
       held: true,
       x: 0,
-      lim: Math.min(110, r.offsetWidth * 0.3),
+      lim: r.offsetWidth * 0.5, // 반 넘게 밀어야 완료
     };
     pend = w;
   });
@@ -135,13 +136,16 @@ if (touch) {
       try {
         navigator.vibrate?.(10);
       } catch {}
-      run(() => {
-        const n = ed(o.r.id);
-        if (n.d) delete n.d;
-        else n.d = 1;
-        return null;
-      });
-      toast(o.r.d ? '완료했습니다' : '완료를 취소했습니다');
+      shutSw(true); // 완료 안 할 때와 같이 제자리로 미끄러져 돌아온 뒤 완료한다
+      setTimeout(() => {
+        run(() => {
+          const n = ed(o.r.id);
+          if (n.d) delete n.d;
+          else n.d = 1;
+          return null;
+        });
+        toast(o.r.d ? '완료했습니다' : '완료를 취소했습니다');
+      }, 170);
     } else shutSw(true);
   });
   addEventListener('pointercancel', () => {

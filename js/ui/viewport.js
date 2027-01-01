@@ -71,12 +71,21 @@ const place = () => {
     early = wait && c && performance.now() - focAt < 450;
   b.classList.toggle('early', !!early);
   if (early) setTimeout(place, 460);
+  const was = pin;
   pin = !!c && wait && !early;
   b.classList.toggle('pin', pin);
+  const room = !!c && wait ? 49 : 0;
+  if (room !== lastPt) {
+    // 위에 붙는 버튼 줄만큼 목록 위에 자리를 둬서 맨 위 노드도 가려지지 않게 한다. 화면은 움직이지 않는다
+    H.style.setProperty('--pt', room + 'px');
+    scrollBy(0, room - lastPt);
+    lastPt = room;
+  }
   H.style.setProperty('--bt', touch && wait ? '49px' : '0px');
   if (pin) {
     b.style.transform = '';
     b.style.top = $('top').offsetHeight + 'px';
+    if (!was) see();
   } else {
     b.style.top = '';
     b.style.transform = `translateY(${-Math.max(0, Math.round(innerHeight - lo))}px)`;
@@ -84,7 +93,8 @@ const place = () => {
   H.style.setProperty('--sb', (wait ? Math.round(innerHeight * 0.44) + 64 : Math.round(innerHeight - lo) + 64) + 'px');
   if (up) requestAnimationFrame(() => reveal(lowY()));
 };
-let lastLo = 0;
+let lastLo = 0,
+  lastPt = 0;
 const reveal = lo => {
   if (Math.abs(lo - lastLo) < 2) return;
   lastLo = lo;

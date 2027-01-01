@@ -38,6 +38,8 @@ const feature = f => {
   RENDERS.push(...(f.renders || []));
   LIBRARY.push(...(f.library || []));
   for (const k in f.hears) (HEARS[k] ||= []).push(f.hears[k]);
+  PAGES.push(...(f.pages || []));
+  TOPS.push(...(f.tops || []));
   if (f.load) LOADS.push(f.load);
   if (f.start) STARTS.push(f.start);
   if (f.css) {

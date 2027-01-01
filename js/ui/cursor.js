@@ -36,5 +36,7 @@ const caret = (el, s, e = s) => {
 const ctx = () => {
   const a = document.activeElement,
     e = a?.closest?.('.row');
-  return e && e.$o && (a === e.$t || a === e.$n) ? { e, o: e.$o, el: a, part: a === e.$n ? 'n' : 't', ...off(a) } : null;
+  return e && e.$o && !e.$o.virt && (a === e.$t || a === e.$n)
+    ? { e, o: e.$o, el: a, part: a === e.$n ? 'n' : 't', ...off(a) }
+    : null;
 };

@@ -3,6 +3,7 @@ let down = null,
   tapLink = null;
 area.addEventListener('click', e => {
   if (e.target.closest('#add')) {
+    if (page) return page.add?.();
     return run(() => {
       const n = put(mk(zoom));
       give(n.id, zoom, -1);
@@ -24,7 +25,7 @@ area.addEventListener('click', e => {
   }
   if (e.target.closest('[data-clear]')) return endFind();
   const r = e.target.closest('.row');
-  if (!r) return;
+  if (!r || r.$o?.virt) return;
   const o = r.$o;
   if (e.target.closest('.dots')) return menu(o);
   if (e.target.closest('.tog')) {
@@ -81,6 +82,7 @@ const ext = u => {
   a.remove();
 };
 area.addEventListener('contextmenu', e => {
+  if (e.target.closest('.row')?.$o?.virt) return;
   const w = !touch && e.target.closest('.row'),
     g = w && e.target.closest('.b') && tagAt(w, e.clientX, e.clientY);
   if (g) {
@@ -93,6 +95,8 @@ area.addEventListener('contextmenu', e => {
     if (!touch) menu(d.closest('.row').$o);
   }
 });
+// 노트에 없는 화면의 맨 위 칸: 같은 부모 아래가 아니면 옮기지 않는다
+const D_aft = (aft, pid) => !!aft && aft.pid !== pid;
 let D = null,
   dragEnd = 0,
   press = null,
@@ -106,7 +110,7 @@ area.addEventListener('contextmenu', e => {
 });
 area.addEventListener('pointerdown', e => {
   const r = e.target.closest('.row');
-  if (!r || e.button) return;
+  if (!r || e.button || r.$o?.virt) return;
   const o = r.$o;
   if (picking && o.k !== '@' && !e.target.closest('.tog')) {
     e.preventDefault();
@@ -279,12 +283,15 @@ addEventListener('pointerup', () => {
   }
   if (D && D.on) {
     dragEnd = Date.now();
-    const { par, aft } = D.to,
+    const { par } = D.to,
+      aft = D.to.aft?.virt ? null : D.to.aft,
       os = D.os,
-      pid = par ? par.r.id : zoom;
+      pid = par ? par.r.id : page ? page.home : zoom;
     $('drop').style.display = 'none';
     document.body.style.userSelect = '';
     D = null;
+    if (par?.virt || os.some(o => o.loose) || !pid || !N[pid] || (!par && page && D_aft(aft, pid)))
+      return toast('여기로는 옮길 수 없습니다');
     if (os.some(o => above(o.raw.id, pid))) return toast('자기 자신 아래로는 옮길 수 없습니다');
     const was = picking;
     picking = false;

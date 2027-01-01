@@ -130,5 +130,5 @@ $('panel').addEventListener('cancel', e => {
 });
 $('panel').addEventListener('close', () => {
   rec = null;
-  for (const x of list.querySelectorAll('.mo')) x.classList.remove('mo');
+  for (const x of area.querySelectorAll('.mo')) x.classList.remove('mo');
 });

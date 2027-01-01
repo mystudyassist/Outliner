@@ -21,10 +21,12 @@ const keepQ = () => {
 };
 const onHash = () => {
   const id = location.hash.slice(1),
+    pg = N[id] ? null : pageAt(id),
     z = N[id] ? real(id)?.id : 'root',
     f = nextF;
   nextF = undefined;
-  if (!z || z === zoom) return;
+  if (!z || (z === zoom && !pg && !page)) return;
+  if (pg && page && pg.key === page.key) return;
   let old = null;
   try {
     old = history.state?.q || null;
@@ -35,6 +37,7 @@ const onHash = () => {
     back = { id: from, q: shownQ };
   }
   zoom = z;
+  page = pg;
   limit = 250;
   sel = null;
   keep.clear();
@@ -70,7 +73,7 @@ try {
 } catch {}
 const here = () => {
   const i = location.hash.slice(1);
-  return (N[i] ? real(i)?.id : 'root') === zoom;
+  return !page && (N[i] ? real(i)?.id : 'root') === zoom;
 };
 addEventListener(
   'scroll',
@@ -86,6 +89,12 @@ const endFind = () => {
   search('');
 };
 const search = s => {
+  if (s && page) {
+    page = null;
+    try {
+      history.replaceState(null, '', '#home');
+    } catch {}
+  }
   q = s;
   Q = query(s);
   back = null;

@@ -14,6 +14,7 @@ const start = async () => {
       save();
     }
   if (N[location.hash.slice(1)]) zoom = real(location.hash.slice(1)).id;
+  else page = pageAt(location.hash.slice(1));
   render(null);
   place();
   for (const f of STARTS) safe(f);

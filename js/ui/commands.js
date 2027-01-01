@@ -44,7 +44,8 @@ const A = {
     if (o && o.k !== '@') go(o.r.id, { k: '@' });
   },
   zoomOut: () => {
-    if (zoom !== 'root') {
+    if (page) location.hash = page.up || '#home';
+    else if (zoom !== 'root') {
       const z = zoom;
       go(N[z].p, { k: '/' + z });
     }
@@ -231,6 +232,7 @@ const A = {
   move: many((os, s) => picker('move', { os, s })),
   indent: many((os, s) =>
     act(os, s, () => {
+      if (os.some(o => o.loose)) return; // 노트에 없는 화면에서 형제가 아닌 노드끼리 나란히 놓인 줄
       const o0 = os[0],
         b = sibs(o0),
         p = b[b.indexOf(o0) - 1];
@@ -251,8 +253,9 @@ const A = {
   ),
   outdent: many((os, s) =>
     act(os, s, () => {
+      if (os.some(o => o.loose)) return; // 노트에 없는 화면에서 형제가 아닌 노드끼리 나란히 놓인 줄
       const p = rows.find(x => x.k === os[0].pk);
-      if (!p) return;
+      if (!p || p.virt || p.loose) return;
       let i = N[p.pid].c.indexOf(p.raw.id) + 1,
         k;
       for (const o of os) {
@@ -268,6 +271,7 @@ const A = {
   ),
   up: many((os, s) =>
     act(os, s, () => {
+      if (os.some(o => o.loose)) return; // 노트에 없는 화면에서 형제가 아닌 노드끼리 나란히 놓인 줄
       const b = sibs(os[0]),
         x = b[b.indexOf(os[0]) - 1];
       if (!x) return;
@@ -278,6 +282,7 @@ const A = {
   ),
   down: many((os, s) =>
     act(os, s, () => {
+      if (os.some(o => o.loose)) return; // 노트에 없는 화면에서 형제가 아닌 노드끼리 나란히 놓인 줄
       const l = os.filter(o => o.pk === os[0].pk).pop(),
         b = sibs(l),
         x = b[b.indexOf(l) + 1];
@@ -291,20 +296,24 @@ const A = {
   shut: many((os, s) => fold(os, s, 1)),
   toggle: many((os, s) => fold(os, s, os[0].open ? 1 : 0)),
   openAll: () =>
-    run(() => {
-      const g = id => {
-        for (const c of N[id].c) {
-          if (N[c].x) delete ed(c).x;
-          g(c);
-        }
-      };
-      g(zoom);
-    }),
+    page
+      ? page.fold?.(true)
+      : run(() => {
+          const g = id => {
+            for (const c of N[id].c) {
+              if (N[c].x) delete ed(c).x;
+              g(c);
+            }
+          };
+          g(zoom);
+        }),
   shutAll: () =>
-    run(() => {
-      for (const c of N[zoom].c) if (real(c)?.c.length) ed(c).x = 1;
-      return null;
-    }),
+    page
+      ? page.fold?.(false)
+      : run(() => {
+          for (const c of N[zoom].c) if (real(c)?.c.length) ed(c).x = 1;
+          return null;
+        }),
   bold: () => style('b', 1),
   italic: () => style('i', 1),
   under: () => style('u', 1),

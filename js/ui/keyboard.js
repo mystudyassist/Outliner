@@ -13,7 +13,7 @@ const edge = (el, dn) => {
     h = parseFloat(getComputedStyle(el).lineHeight) * 0.8;
   return dn ? x.bottom - b.bottom < h : b.top - x.top < h;
 };
-// 위아래 방향키: 노드의 맨 끝(맨 앞)에서 한 번 멈춘 뒤 다음 노드 맨 앞(윗노드 맨 끝)으로 간다
+// 위아래 방향키: ↓는 노드 맨 끝에서 한 번 멈춘 뒤 다음 노드 맨 앞으로, ↑는 멈추지 않고 윗노드 맨 앞으로 간다. 메모는 건너뛴다
 const see = () => {
   const el = document.activeElement,
     b = (getSelection().rangeCount && getSelection().getRangeAt(0).getClientRects()[0]) || el.getBoundingClientRect(),
@@ -23,10 +23,11 @@ const see = () => {
   else if (b.bottom > hi) scrollBy(0, b.bottom - hi);
 };
 const step = (c, dn) => {
-  const all = [...area.querySelectorAll('.t,.n:not(.no)')],
-    n = all[all.indexOf(c.el) + (dn ? 1 : -1)];
+  const all = [...area.querySelectorAll('.t')].filter(t => !t.closest('.row')?.$o?.virt),
+    i = all.indexOf(c.el.closest('.row').$t),
+    n = all[c.part === 'n' && !dn ? i : i + (dn ? 1 : -1)];
   if (!n) return false;
-  caret(n, dn ? 0 : 1e9);
+  caret(n, 0);
   see();
   return true;
 };
@@ -87,7 +88,7 @@ document.addEventListener('keydown', e => {
       A.search();
     } else if ((e.key === 'Enter' || e.key === 'ArrowDown') && !composing) {
       e.preventDefault();
-      if (rows[0]) focus({ k: rows[0].k });
+      if (rows.find(o => !o.virt)) focus({ k: rows.find(o => !o.virt).k });
     } else if (a && /M|K|O/.test(combo.split('-')[0]) && !['bold', 'italic', 'under', 'undo', 'redo'].includes(a)) {
       e.preventDefault();
       A[a]();
@@ -158,11 +159,16 @@ document.addEventListener('keydown', e => {
         return setSel(c.o.k, c.o.k);
       }
       const L = c.el.textContent.length;
-      if (dn ? c.e < L : c.s > 0) {
+      if (dn && c.e < L) {
         e.preventDefault();
-        caret(c.el, dn ? L : 0);
+        caret(c.el, L);
         see();
       } else if (step(c, dn)) e.preventDefault();
+      else if (!dn && c.s > 0) {
+        e.preventDefault();
+        caret(c.el, 0);
+        see();
+      }
     }
   } else if (e.key === 'ArrowLeft' && !e.shiftKey && !c.s && !c.e) {
     const all = [...area.querySelectorAll('.t,.n:not(.no)')],

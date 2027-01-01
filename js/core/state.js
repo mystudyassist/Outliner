@@ -1,5 +1,6 @@
 /* 지금 화면의 상태 */
 let quiet = false,
+  page = null, // 노트에 없는 화면을 보는 중이면 그 화면
   zoom = 'root',
   rows = [],
   els = new Map(),
@@ -39,12 +40,12 @@ const target = () => {
   if (c) return c.o;
   if (lastF) {
     const e = elOf(lastF.k);
-    if (e) return e.$o;
+    if (e && !e.$o.virt) return e.$o;
   }
   return null;
 };
 const targets = () => {
-  if (sel) return rows.filter(o => sel.has(o.k) && !sel.has(o.pk));
+  if (sel) return rows.filter(o => sel.has(o.k) && !sel.has(o.pk) && !o.virt);
   const o = target();
   return o ? [o] : [];
 };

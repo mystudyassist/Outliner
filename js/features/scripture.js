@@ -94,6 +94,7 @@ const saveBX = async (i, V) => {
   i = { ...i, id: uid(), at: Math.max(Date.now(), (p?.at || 0) + 1) };
   if (idb) await Store.setBible(i, V && J(V));
   BX = V ? { i, V } : null;
+  tell('bible');
   chan?.postMessage('bible');
   DV?.bible();
 };
@@ -233,11 +234,11 @@ const biblePanel = () => {
     i = BX?.i;
   panel(
     '성경 원문',
-    `<div id="ex" class="bx"><p id="bxT"></p><p id="bxN"></p><div><label class="pill${i ? '' : ' on'}" tabindex="0">${i ? '다른 파일로 바꾸기' : '파일 고르기'}<input id="bxF" type="file" multiple${touch ? '' : ' accept=".opml,.xml,.md,.markdown,.txt"'} hidden></label>${i ? '<button class="pill" id="bxD">원문 지우기</button>' : ''}</div><div id="bxI" role="status"></div></div>`,
+    `<div id="ex" class="bx"><p id="bxT"></p><p id="bxN"></p><div><label class="pill${i ? '' : ' on'}" tabindex="0">${i ? '다른 파일로 바꾸기' : '파일 고르기'}<input id="bxF" type="file" multiple${touch ? '' : ' accept=".epub,.opml,.xml,.md,.markdown,.txt"'} hidden></label>${i ? '<button class="pill" id="bxD">원문 지우기</button>' : ''}</div><div id="bxI" role="status"></div></div>`,
   );
   $('bxT').textContent = i
     ? `${i.name} · ${sum(i)}`
-    : 'OPML이나 마크다운 성경 파일을 고르면 절만 골라 따로 보관합니다. 여러 개를 함께 골라도 됩니다.';
+    : 'EPUB, OPML, 마크다운 성경 파일을 고르면 절만 골라 따로 보관합니다. 여러 개를 함께 골라도 됩니다.';
   $('bxN').textContent = i
     ? '성구를 넣거나 볼 때 이 본문만 씁니다. 노트를 고쳐도 바뀌지 않습니다.'
     : '올리기 전에는 노트의 성경 노드에서 본문을 가져옵니다.';
@@ -267,18 +268,21 @@ const biblePanel = () => {
     I.textContent = '읽는 중…';
     await new Promise(r => setTimeout(r, 30));
     const got = [],
-      bad = [];
+      bad = [],
+      E = {};
     for (const f of fs) {
       const nm = f.name.normalize('NFC').replace(/\.[^.]+$/, '');
       try {
-        got.push({ name: nm, tree: readOutline(await f.text()) });
+        if (/\.epub$/i.test(f.name)) Object.assign(E, await epubBible(await f.arrayBuffer()));
+        else got.push({ name: nm, tree: readOutline(await f.text()) });
       } catch {
         bad.push(f.name);
       }
     }
     if (!$('bxI')) return;
-    const { V, fix } = bibleParse(got),
-      s = bibleStat(V),
+    const { V, fix } = bibleParse(got);
+    Object.assign(V, E);
+    const s = bibleStat(V),
       P = t => {
         const p = document.createElement('p');
         p.textContent = t;

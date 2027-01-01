@@ -1417,3 +1417,18 @@ dialog[open]#datep {
   gap: 6px;
   justify-items: start;
 }
+/* 확대한 노드 제목 옆 … 메뉴 (컴퓨터) */
+@media (pointer: fine) {
+  #head .dots {
+    display: grid;
+    left: -34px;
+    height: calc(40px * var(--z, 1));
+  }
+  #head .row.mo {
+    background: none;
+  }
+  /* 좁은 창에서도 왼쪽 … 단추(제목 옆 -34px)가 잘리지 않도록 양옆 여백을 40px 이상 둔다 */
+  main {
+    padding-inline: max(40px, 3vw);
+  }
+}
