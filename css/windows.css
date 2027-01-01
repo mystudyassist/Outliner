@@ -1180,13 +1180,13 @@ dialog[open]#datep {
     padding-block: 2px;
   }
   .ty1 {
-    --ln: calc(4px + 32.4px * var(--z, 1));
+    --ln: calc(4px + 36.4px * var(--z, 1));
   }
   .ty2 {
-    --ln: calc(4px + 29px * var(--z, 1));
+    --ln: calc(4px + 34.8px * var(--z, 1));
   }
   .ty3 {
-    --ln: calc(4px + 26.25px * var(--z, 1));
+    --ln: calc(4px + 30px * var(--z, 1));
   }
   .dot,
   .tog,
@@ -1431,4 +1431,66 @@ dialog[open]#datep {
   main {
     padding-inline: max(40px, 3vw);
   }
+}
+/* 컴퓨터: 여러 개 골랐을 때 노드 오른쪽에 뜨는 메뉴 */
+.bar.fl {
+  position: absolute;
+  right: auto;
+  bottom: auto;
+  flex-direction: column;
+  width: max-content;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 4px 14px #0002;
+  z-index: 7;
+}
+.bar.fl .mid {
+  flex-direction: column;
+  overflow: visible;
+}
+.bar.fl .ib,
+.bar.fl .tx {
+  height: 32px;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 10px 0 8px;
+  border-radius: 6px;
+}
+.bar.fl .ib:hover {
+  background: var(--side);
+}
+.bar.fl .ib svg {
+  width: 18px;
+  height: 18px;
+}
+.bar.fl small {
+  font-size: 13.5px;
+}
+.bar.fl .tx {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--acc);
+  border-bottom: 1px solid var(--line);
+  border-radius: 6px 6px 0 0;
+  margin-bottom: 2px;
+}
+.bar.fl [data-a='del'] {
+  color: var(--c1, #d33);
+}
+
+/* 플로팅 메뉴의 글자 모양 단추(B I U S)와 색만 보이는 색 고르기 */
+.bar.fl .gl {
+  width: 18px;
+  text-align: center;
+  font-size: 15px;
+  font-family: Georgia, serif;
+}
+#fmt.co .r1 {
+  display: none;
 }

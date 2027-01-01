@@ -29,6 +29,8 @@ area.addEventListener('click', e => {
   const o = r.$o;
   if (e.target.closest('.dots')) return menu(o);
   if (e.target.closest('.tog')) {
+    if (e.detail > 1) return; // 더블 클릭의 둘째 누르기
+    togAt = { k: o.k, open: !!o.open };
     return fold([o], null, o.open ? 1 : 0);
   }
   if (e.target.closest('.chk')) {
@@ -70,6 +72,16 @@ area.addEventListener('click', e => {
       }
     for (const m of s.matchAll(URLR)) if (c.s > m.index && c.s < m.index + m[0].length) return ext(m[0]);
   }
+});
+// 컴퓨터에서 화살표 더블 클릭: 모두 펼치기, 다시 더블 클릭하면 모두 접기
+let togAt = null;
+area.addEventListener('dblclick', e => {
+  if (touch || !e.target.closest('.tog')) return;
+  const r = e.target.closest('.row');
+  if (!r || !r.$o || r.$o.virt || !r.$o.has || Q) return;
+  e.preventDefault();
+  getSelection().removeAllRanges();
+  foldAll(r.$o, togAt && togAt.k === r.$o.k ? togAt.open : !!r.$o.open);
 });
 const ext = u => {
   if (!/^https?:/.test(u)) return;

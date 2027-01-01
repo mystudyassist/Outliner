@@ -186,6 +186,27 @@ const btV = (b, c, v) => {
   const k = b * 1e6 + c * 1000 + v;
   return BX && k in BX.V ? trimVerse(BX.V[k], v) : '';
 };
+// 성경 원문과 함께 둔 제목 글(히브리어 글자, 시편 권). EPUB에서 읽을 때 생긴다
+const btHd = k => BX?.i?.hd?.[k] || [];
+const BT_BOOK_HD = /^제\s*\d+\s*권/;
+// 절 글: 절 가운데 제목은 그 자리에서 줄을 바꿔 가운데에 보인다. 절 앞 제목은 따로 돌려준다
+const btVerseHtml = (k, t) => {
+  const pre = [],
+    mid = [];
+  for (const [h, a] of btHd(k)) {
+    if (BT_BOOK_HD.test(h)) continue;
+    const i = a ? t.indexOf(a) : -1;
+    i > 0 ? mid.push([i, h]) : pre.push(h);
+  }
+  mid.sort((x, y) => x[0] - y[0]);
+  let html = '',
+    at = 0;
+  for (const [i, h] of mid) {
+    html += esc(t.slice(at, i).trimEnd()) + `<span class="bth">${esc(h)}</span>`;
+    at = i;
+  }
+  return { pre, html: html + esc(t.slice(at)) };
+};
 // 느낀 점 하나를 행으로(하위 노드는 그대로 펼치고 접는다). 위아래 노드와 형제가 아니므로 loose
 const btNoteRow = (id, key, d, k, out) => {
   const raw = N[id],
@@ -260,6 +281,19 @@ const btPage = h => {
       if (on) for (const x of btVs(b, c)) pg.open.add(b * 1e6 + c * 1000 + x);
       render(where());
     },
+    // ⌘⇧←/→(이전·다음 형제 페이지): 책, 장, 절을 하나씩. 끝에 닿으면 다음 책·장으로 넘어간다
+    step: d => {
+      const B = btBooks();
+      if (!B || b === undefined) return;
+      const L = [];
+      if (c === undefined) for (const x of B.books) L.push(`#bible-${x}`);
+      else if (v === undefined) for (const x of B.books) for (const y of B.ch.get(x) || []) L.push(`#bible-${x}-${y}`);
+      else
+        for (const x of B.books) for (const y of B.ch.get(x) || []) for (const z of btVs(x, y)) L.push(`#bible-${x}-${y}-${z}`);
+      const i = L.indexOf('#' + h),
+        t = L[i + d];
+      if (i >= 0 && t) location.hash = t;
+    },
     rows: () => {
       const out = [],
         B = btBooks();
@@ -268,21 +302,28 @@ const btPage = h => {
       if (b === undefined) {
         for (const x of B.books) out.push(btRow('/b' + x, 'book', esc(BT_NAMES[x]), { to: `#bible-${x}`, cnt: btCount(x) }));
       } else if (c === undefined) {
-        for (const x of B.ch.get(b) || [])
+        for (const x of B.ch.get(b) || []) {
+          for (const v of btVs(b, x).slice(0, 2))
+            for (const [h] of btHd(b * 1e6 + x * 1000 + v))
+              if (BT_BOOK_HD.test(h)) out.push(btRow(`/h${x}`, 'bkhd', esc(h), { pk: '#hd' }));
           out.push(btRow(`/c${x}`, 'chap', esc(`${x}${btCh(b)}`), { to: `#bible-${b}-${x}`, cnt: btCount(b, x) }));
+        }
       } else if (v === undefined) {
         for (const x of btVs(b, c)) {
           const k = b * 1e6 + c * 1000 + x,
             key = '/v' + k,
             has = btStuck(pg, k).length > 0 || btFound(k).length > 0,
-            open = pg.open.has(k);
+            open = pg.open.has(k),
+            vh = btVerseHtml(k, btV(b, c, x));
+          vh.pre.forEach((h, i) => out.push(btRow(`/h${k}-${i}`, 'lethd', esc(h), { pk: '#hd' })));
           out.push(
-            btRow(key, 'verse', (x ? `<span class="btn">${x}</span>` : '') + esc(btV(b, c, x)), {
+            btRow(key, 'verse', (x ? `<span class="btn">${x}</span>` : '') + vh.html, {
               has,
               open: open && has,
               vk: k,
               cnt: btFound(k).length,
               to: `#bible-${b}-${c}-${x}`,
+              sup: !x,
             }),
           );
           if (open) btInside(pg, k, key, 1, out);
@@ -386,10 +427,9 @@ area.addEventListener('click', e => {
   if (e.target.closest('.tog')) {
     if (!o.has) return;
     page.open.has(o.vk) ? page.open.delete(o.vk) : page.open.add(o.vk);
-  } else if (!page.open.has(o.vk)) page.open.add(o.vk);
-  else if (touch)
-    page.open.delete(o.vk); // 폰: 글을 다시 누르면 접는다
-  else return;
+  } else if (!getSelection().isCollapsed) return; // 글을 끌어 고르는 중에는 그대로
+  else if (!page.open.has(o.vk)) page.open.add(o.vk);
+  else page.open.delete(o.vk); // 글을 다시 누르면 접는다(컴퓨터·폰)
   render(where());
 });
 // 행 꾸미기: 고칠 수 없게, 숫자
@@ -415,7 +455,7 @@ const btDecor = (e, o) => {
   const b = e.querySelector('.b');
   if (o.path !== undefined) b.dataset.p = o.path || '홈';
   else delete b.dataset.p;
-  return ` btv bt-${o.bt}`;
+  return ` btv bt-${o.bt}${o.sup ? ' bt-sup' : ''}`;
 };
 const btTop = () => (btBooks() ? [btFix(btRow('/bible', 'home', '성경', { to: '#bible', has: true }))] : []);
 // 장 › 절 제목
@@ -489,5 +529,11 @@ feature({
 .bt-found .b::before{content:attr(data-p);display:block;font-size:11px;color:var(--dim);line-height:1.3;margin-top:4px}
 .bt-found .t{cursor:pointer}
 .bt-home .t{font-weight:600}
+.bt-lethd .dot,.bt-lethd .tog,.bt-bkhd .dot,.bt-bkhd .tog{visibility:hidden}
+.bt-lethd .t,.bt-bkhd .t{font-size:calc(13.5px * var(--z,1));color:var(--dim)}
+.bt-lethd .t{text-align:center}
+.bt-lethd .b,.bt-bkhd .b{padding-top:6px}
+.bt-verse .bth{display:block;text-align:center;font-size:calc(13.5px * var(--z,1));line-height:1.4;margin:6px 0 2px}
+.bt-sup .t{text-align:center;font-size:calc(14px * var(--z,1))}
 `,
 });

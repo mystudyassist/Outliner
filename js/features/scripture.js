@@ -269,11 +269,12 @@ const biblePanel = () => {
     await new Promise(r => setTimeout(r, 30));
     const got = [],
       bad = [],
-      E = {};
+      E = {},
+      HD = {};
     for (const f of fs) {
       const nm = f.name.normalize('NFC').replace(/\.[^.]+$/, '');
       try {
-        if (/\.epub$/i.test(f.name)) Object.assign(E, await epubBible(await f.arrayBuffer()));
+        if (/\.epub$/i.test(f.name)) Object.assign(E, await epubBible(await f.arrayBuffer(), HD));
         else got.push({ name: nm, tree: readOutline(await f.text()) });
       } catch {
         bad.push(f.name);
@@ -319,7 +320,9 @@ const biblePanel = () => {
       y.disabled = true;
       const nm = fs.length > 1 ? `${fs[0].name.normalize('NFC')} 외 ${fs.length - 1}개` : fs[0].name.normalize('NFC');
       try {
-        await saveBX({ name: nm, b: s.b, c: s.c, v: s.v, h: s.h }, V);
+        const hd = {};
+        for (const k in HD) if (k in V) hd[k] = HD[k]; // 제목 글(성경 가지에서 보임). 옛 버전은 모르는 칸이라 그냥 둔다
+        await saveBX({ name: nm, b: s.b, c: s.c, v: s.v, h: s.h, ...(Object.keys(hd).length ? { hd } : {}) }, V);
         $('panel').close();
         toast(`성경 원문 ${num(s.v - s.h)}절을 저장했습니다`);
       } catch {

@@ -80,8 +80,8 @@ const A = {
     if (c && c.e > c.s && c.part === 't') return linkSel(c);
     picker('jump');
   },
-  prevPage: sibling(-1),
-  nextPage: sibling(1),
+  prevPage: () => (page ? page.step?.(-1) : sibling(-1)()), // 노트에 없는 화면(성경)은 그 화면이 정한 이전·다음
+  nextPage: () => (page ? page.step?.(1) : sibling(1)()),
   prevSib: () => {
     const o = target();
     if (!o) return;
@@ -292,8 +292,8 @@ const A = {
       c.splice(c.indexOf(os[0].raw.id), 0, x.raw.id);
     }),
   ),
-  open: many((os, s) => fold(os, s, 0)),
-  shut: many((os, s) => fold(os, s, 1)),
+  open: () => (!sel && target()?.k === '@' ? stepOpen(true) : many((os, s) => fold(os, s, 0))()),
+  shut: () => (!sel && target()?.k === '@' ? stepOpen(false) : many((os, s) => fold(os, s, 1))()),
   toggle: many((os, s) => fold(os, s, os[0].open ? 1 : 0)),
   openAll: () =>
     page
@@ -385,6 +385,120 @@ const A = {
         n.c.sort((a, b) => name(real(a)).localeCompare(name(real(b)), 'ko', { numeric: true }));
       });
   },
+};
+// 접기 상태 바꾸기(화살표 누르기와 같이 되돌리기에는 안 남긴다)
+const setX = (id, x) => {
+  if (!!N[id].x === !!x) return;
+  mark(id, cp(N[id]));
+  if (x) N[id].x = 1;
+  else delete N[id].x;
+};
+const kidsOf = id => (real(id)?.c || []).filter(c => real(c) && !(hide && real(c).d && !keep.has(c)));
+// 많이 펼칠 때는 먼저 묻는다
+const OPEN_MAX = 2000;
+const askOpen = (n, yes) => {
+  if (n <= OPEN_MAX) return yes();
+  panel(
+    `노드 ${n.toLocaleString()}개를 펼칠까요?`,
+    '<div id="ex"><p>한꺼번에 많이 펼치면 화면이 잠시 멈출 수 있습니다.</p><div id="lkB"><button class="pill" id="opN">취소</button><button class="pill on" id="opY">펼치기</button></div></div>',
+  );
+  $('opN').onclick = () => $('panel').close();
+  $('opY').onclick = () => {
+    $('panel').close();
+    yes();
+  };
+  $('opN').focus();
+};
+// 더블 클릭: 그 노드와 하위를 모두 펼치거나 모두 접는다
+const deep = id => {
+  const out = [],
+    seen = new Set([real(id)?.id]),
+    g = p => {
+      for (const c of kidsOf(p)) {
+        const r = real(c);
+        if (!r.c.length || seen.has(r.id)) continue;
+        seen.add(r.id);
+        out.push(c);
+        g(c);
+      }
+    };
+  g(id);
+  return out;
+};
+const countUnder = id => {
+  let n = 0;
+  const seen = new Set([real(id)?.id]),
+    g = p => {
+      for (const c of kidsOf(p)) {
+        n++;
+        const r = real(c);
+        if (r.c.length && !seen.has(r.id)) {
+          seen.add(r.id);
+          g(c);
+        }
+      }
+    };
+  g(id);
+  return n;
+};
+const foldAll = (o, wasOpen) => {
+  const id = o.raw.id,
+    d = deep(id),
+    full = wasOpen && d.every(c => !N[c].x);
+  const f = ctx() ? where() : null;
+  if (full) {
+    for (const c of d) setX(c, 1);
+    setX(id, 1);
+    save();
+    return render(f);
+  }
+  askOpen(countUnder(id), () => {
+    for (const c of d) setX(c, 0);
+    setX(id, 0);
+    save();
+    render(f);
+  });
+};
+// 확대한 제목에서 ⌘↓/⌘↑: 한 단계씩 펼치고 접는다
+const levels = () => {
+  const L = [],
+    seen = new Set([zoom]),
+    g = (p, d) => {
+      for (const c of kidsOf(p)) {
+        const r = real(c);
+        if (!r.c.length || seen.has(r.id)) continue;
+        seen.add(r.id);
+        (L[d] ||= []).push(c);
+        if (!N[c].x) g(c, d + 1);
+      }
+    };
+  g(zoom, 0);
+  return L;
+};
+const stepOpen = dn => {
+  if (page || Q) return;
+  const L = levels();
+  if (dn) {
+    const d = L.findIndex(l => l.some(c => N[c].x));
+    if (d < 0) return;
+    const to = L[d].filter(c => N[c].x),
+      next = to.flatMap(c => kidsOf(c).filter(k => real(k).c.length));
+    const n = to.reduce((a, c) => a + kidsOf(c).length, 0);
+    askOpen(n, () => {
+      for (const c of to) setX(c, 0);
+      for (const c of next) setX(c, 1); // 한 단계만 보이도록 그 아래는 접어 둔다
+      save();
+      render({ k: '@' });
+    });
+  } else {
+    for (let d = L.length - 1; d >= 0; d--) {
+      const on = L[d].filter(c => !N[c].x);
+      if (!on.length) continue;
+      for (const c of on) setX(c, 1);
+      save();
+      return render({ k: '@' });
+    }
+  }
 };
 const fold = (os, s, x) => {
   if (Q) {

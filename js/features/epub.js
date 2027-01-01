@@ -37,7 +37,39 @@ const EPUB_BOOKS =
   'GE EX LE NU DE JOS JG RU 1SA 2SA 1KI 2KI 1CH 2CH EZR NE ES JOB PS PR EC CA ISA JER LA EZE DA HOS JOE AM OB JON MIC NAH HAB ZEP HAG ZEC MAL MT MR LU JO AC RO 1CO 2CO GA EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JO 2JO 3JO JUDE RE'.split(
     ' ',
   );
-const epubPage = (html, V, name = '') => {
+// 제목 글(히브리어 글자, 시편 권)은 본문에 넣지 않고 H에 따로 둔다. H[절] = [[제목, 제목 뒤 본문 앞부분], …]
+// 뒤 본문이 ''이면 그 절 앞에 놓인 제목. 성경 가지에서만 보인다
+const EPUB_HD = t => /^[\u05d0-\u05ea]/.test(t) || /^제\s*\d+\s*권$/.test(t) || /^\(시편 [^)]*\)$/.test(t);
+const epubHeads = (M, H) => {
+  const ks = [...M.keys()],
+    norm = t => t.replace(/\u200b/g, '').replace(/[\s\u00a0]+/g, ' '),
+    R = /\ue000([^\ue001]*)\ue001/g;
+  let carry = [];
+  ks.forEach((k, j) => {
+    const t = M.get(k),
+      got = [...carry.map(x => [x, ''])];
+    carry = [];
+    const L = [];
+    for (const m of t.matchAll(R)) L.push([m[1], m.index, m.index + m[0].length]);
+    for (const [h, a, z] of L) {
+      const after = norm(t.slice(z).replace(R, '')).trim(),
+        before = norm(t.slice(0, a).replace(R, '')).trim();
+      if (!after && j + 1 < ks.length) carry.push(h); // 절 끝에 있으면 다음 절 앞 제목
+      else got.push([h, before ? after.slice(0, 16) : '']);
+    }
+    M.set(k, t.replace(R, ' '));
+    if (!got.length) return;
+    // 제1권 + (시편 1-41편) -> 한 줄
+    const out = [];
+    for (const x of got) {
+      const p = out[out.length - 1];
+      if (p && /^제\s*\d+\s*권$/.test(p[0]) && x[0].startsWith('(')) p[0] += ' ' + x[0];
+      else out.push(x);
+    }
+    H[k] = (H[k] || []).concat(out);
+  });
+};
+const epubPage = (html, V, name = '', H = {}) => {
   if (!/id="chapter\d+_verse\d+"/.test(html)) return;
   let b = +html.match(/href="bible(?:chapter|verse)nav(\d+)(?:_\d+)?\.x?html"/)?.[1] - 1;
   const old = !(b >= 0 && b < 66);
@@ -46,6 +78,13 @@ const epubPage = (html, V, name = '') => {
   const body = new DOMParser().parseFromString(html, 'text/html').body,
     M = new Map(),
     isV = x => (x.localName === 'span' || (old && x.localName === 'a')) && x.id.match(EPUB_V);
+  // 제목 글은 본문 안에 표시만 남겨 두고 나중에 H로 옮긴다(옛 모양에서도 본문을 자르지 않는다)
+  body.querySelectorAll('.ss').forEach(x => {
+    const y = x.cloneNode(true);
+    y.querySelectorAll('a[href*="footnote"], sup').forEach(z => z.remove());
+    const t = y.textContent.replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+    if (EPUB_HD(t)) x.replaceWith(body.ownerDocument.createTextNode(` \ue000${t}\ue001 `));
+  });
   body.querySelectorAll(old ? EPUB_OLD_SKIP : EPUB_SKIP).forEach(x => x.remove());
   // 옛 모양: 절 사이의 제목(히브리어 글자, 마가 16장의 맺음말)부터 다음 절까지는 뺀다
   if (old)
@@ -71,6 +110,7 @@ const epubPage = (html, V, name = '') => {
     else if (n.className === 'cut') cut = k % 1000 > 0;
     else if (/^(p|div|br|li|h\d)$/.test(n.localName)) add(' ');
   }
+  epubHeads(M, H);
   for (const [i, t] of M) {
     const s = t
       .replace(/\u200b/g, '')
@@ -79,15 +119,25 @@ const epubPage = (html, V, name = '') => {
     if (s && (i % 1000 || b === 18) && !(i in V)) V[i] = s;
   }
 };
-// EPUB 하나 -> { 책*1e6+장*1000+절: 본문 }. 절 표시가 없는 EPUB이면 빈 것
-const epubBible = async buf => {
+// EPUB 하나 -> { 책*1e6+장*1000+절: 본문 }. 절 표시가 없는 EPUB이면 빈 것. 제목 글은 H에 모은다
+const epubBible = async (buf, H = {}) => {
   const z = zipOpen(buf),
     V = {};
   let i = 0;
   for (const n of z.names) {
     if (!/\.x?html$/i.test(n) || /(^|\/)bible\w*nav/.test(n)) continue;
-    epubPage(await z.read(n), V, n);
+    epubPage(await z.read(n), V, n, H);
     if (++i % 100 === 0) await new Promise(r => setTimeout(r)); // 화면이 멈추지 않게 쉰다
+  }
+  // 본문이 없는 자리(시편 1:0 등)에 붙은 제목은 그 장의 첫 절로 옮긴다
+  for (const k of Object.keys(H)) {
+    if (k in V) continue;
+    const to = Object.keys(V)
+      .map(Number)
+      .filter(x => x > k && Math.floor(x / 1000) === Math.floor(k / 1000))
+      .sort((a, b) => a - b)[0];
+    if (to !== undefined) H[to] = H[k].map(([t]) => [t, '']).concat(H[to] || []);
+    delete H[k];
   }
   return V;
 };

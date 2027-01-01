@@ -43,6 +43,7 @@ if (touch) {
 }
 const topY = () => $('top').offsetHeight + (pin ? $('bar').offsetHeight : 0);
 const place = () => {
+  if ($('bar').classList.contains('fl')) return placeFl();
   const b = $('bar'),
     o = innerWidth > innerHeight ? 'l' : 'p',
     lo = lowY(),

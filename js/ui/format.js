@@ -39,12 +39,13 @@ const showFmt = (o, open) => {
     was = f.classList.contains('show');
   hideSlash();
   f.$o = o || null;
+  f.classList.remove('co');
   if (o) selC = { k: o.k, part: 't', s: 0, e: 0 };
   f.classList.add('show');
   fmtOpen(open || (was && f.classList.contains('open')));
 };
 const hideFmt = () => {
-  $('fmt').classList.remove('show', 'open');
+  $('fmt').classList.remove('show', 'open', 'co');
   $('fmt').$man = false;
 };
 $('fmt').addEventListener('mousedown', e => e.preventDefault());

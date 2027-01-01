@@ -60,7 +60,12 @@ const onHash = () => {
   document.body.classList.toggle('finding', !!to);
   keepQ();
   if (z === 'root') back = null;
-  render(to ? null : f || null);
+  // 컴퓨터에서 노드에 들어가면 커서를 첫 하위 노드 맨 앞에 둔다. 하위가 없으면 커서를 두지 않는다
+  if (!to && !pg && !touch && z !== 'root' && (f === undefined || f?.k === '@')) {
+    render(null);
+    const o = rows.find(x => !x.virt && x.k !== '@');
+    if (o) focus({ k: o.k, s: 0 });
+  } else render(to ? null : f || null);
   scrollTo(0, v ? v.y : 0);
   lastY = scrollY;
   if (innerWidth < 1000) document.body.classList.remove('side');
