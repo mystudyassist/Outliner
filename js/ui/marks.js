@@ -50,18 +50,18 @@ const MARKS = [
         }
   },
   (s, add, el, e) => {
-    if (/\d/.test(s))
+    if (/\d/.test(s) && Lib.bible)
       for (const r of [
-        ...Bible.find(s),
+        ...Lib.bible.find(s),
         ...(el === e.$t && s.includes('(')
           ? (l => {
               const b = l.length ? bookOf(e.$o.r) : null;
               return b === null ? [] : inBook(l, b);
-            })(Bible.bare(s))
+            })(Lib.bible.bare(s))
           : []),
       ]) {
         add('ref', r.s, r.e);
-        if (Q && Q.rf.some(k => Bible.meet(r, k))) add('hit', r.s, r.e);
+        if (Q && Q.rf.some(k => Lib.bible.meet(r, k))) add('hit', r.s, r.e);
       }
   },
   (s, add) => {

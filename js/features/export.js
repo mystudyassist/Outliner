@@ -16,7 +16,7 @@ const exportPanel = id => {
   let f = 'md';
   panel(
     `내보내기: ${name(N[id || zoom])}`,
-    `<div id="ex"><div><button class="pill on" data-f="md">마크다운</button><button class="pill" data-f="opml">OPML</button></div><div id="exP" role="progressbar" aria-label="내보낼 글 만드는 중" aria-valuemin="0" aria-valuemax="100" hidden><i><b></b></i><span></span></div><textarea id="exT" readonly aria-label="내보낼 내용"></textarea><p id="exM" hidden>글이 길어 앞부분만 보입니다. 복사와 파일로 저장은 전체를 씁니다.</p><div><button class="pill" id="exC">복사</button><button class="pill" id="exS">파일로 저장</button></div></div>`,
+    `<div id="ex"><div><button class="pill on" data-f="md">마크다운</button><button class="pill" data-f="opml">OPML</button></div>${Lib.file.bar('exP', '내보낼 글 만드는 중')}<textarea id="exT" readonly aria-label="내보낼 내용"></textarea><p id="exM" hidden>글이 길어 앞부분만 보입니다. 복사와 파일로 저장은 전체를 씁니다.</p><div><button class="pill" id="exC">복사</button><button class="pill" id="exS">파일로 저장</button></div></div>`,
   );
   const box = $('ex'),
     T = $('exT'),
@@ -35,10 +35,7 @@ const exportPanel = id => {
       if (T.$f !== null) ((T.value = ''), (T.$f = null));
       $('exM').hidden = true;
       P.hidden = performance.now() - j.t0 < 100; // 금방 끝나면 진행바를 보이지 않는다
-      const p = Math.min(100, Math.floor(j.v * 100));
-      P.querySelector('b').style.width = p + '%';
-      P.querySelector('span').textContent = p + '%';
-      P.setAttribute('aria-valuenow', p);
+      Lib.file.setBar(P, j.v);
       return;
     }
     P.hidden = true;
@@ -113,6 +110,7 @@ const exportPanel = id => {
 
 feature({
   id: 'export',
+  needs: ['file'],
   name: '내보내기',
   commands: [
     {

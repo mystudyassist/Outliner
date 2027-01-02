@@ -31,16 +31,16 @@ const BT_OLD = {
 const btBookOf = t => BT_OLD[t] ?? BT_NAMES.indexOf(t);
 const BT_ROOT = '성경 느낀 점';
 const btCh = b => (b === 18 ? '편' : '장');
-const btRef = k => `${Bible.short[Math.floor(k / 1e6)]} ${Math.floor(k / 1000) % 1000}:${k % 1000}`;
+const btRef = k => Lib.bible.ref(k);
 
 // 성경 원문의 책 › 장 › 절 목록
 let btB = null;
 const btBooks = () => {
-  if (!BX) return null;
-  if (btB && btB.V === BX.V) return btB;
+  if (!Lib.bible.text) return null;
+  if (btB && btB.V === Lib.bible.text.V) return btB;
   const ch = new Map(),
     vs = new Map();
-  for (const s in BX.V) {
+  for (const s in Lib.bible.text.V) {
     const k = +s,
       b = Math.floor(k / 1e6),
       c = Math.floor(k / 1000) % 1000,
@@ -53,7 +53,7 @@ const btBooks = () => {
   }
   for (const l of ch.values()) l.sort((a, b) => a - b);
   for (const l of vs.values()) l.sort((a, b) => a - b);
-  btB = { V: BX.V, ch, vs, books: [...ch.keys()].sort((a, b) => a - b) };
+  btB = { V: Lib.bible.text.V, ch, vs, books: [...ch.keys()].sort((a, b) => a - b) };
   return btB;
 };
 const btVs = (b, c) => btBooks()?.vs.get(b * 1000 + c) || [];
@@ -69,7 +69,7 @@ const btHome = () => btKid('root', BT_ROOT);
 // "#느낀점" 태그가 있는 노드는 found가 아니라 느낀 점으로 보인다
 const BT_TAG = /(?<![^\s(])#느낀점(?![^\s#@,.;:!?()\[\]"'])/;
 const btVk = id => {
-  const f = Bible.find(text(N[id]).p)[0];
+  const f = Lib.bible.find(text(N[id]).p)[0];
   return f && f.r.length ? f.b * 1e6 + f.r[0][0] : -1;
 };
 const btDay = () => {
@@ -113,8 +113,8 @@ const btKeys = n => {
   return [...o];
 };
 const btIndex = () => {
-  if (btIx.gen === gen && btIx.bx === BX) return btIx;
-  const by = btIx.bx === BX ? btIx.by : ((btIx.at = new Map()), new Map()),
+  if (btIx.gen === gen && btIx.bx === Lib.bible.text) return btIx;
+  const by = btIx.bx === Lib.bible.text ? btIx.by : ((btIx.at = new Map()), new Map()),
     at = btIx.at,
     out = (id, l) => {
       for (const k of l) {
@@ -144,7 +144,7 @@ const btIndex = () => {
         out(id, e.k);
         at.delete(id);
       }
-  Object.assign(btIx, { gen, bx: BX, by });
+  Object.assign(btIx, { gen, bx: Lib.bible.text, by });
   return btIx;
 };
 // 날짜(글 맨 앞) 순서, 같으면 노트 순서
@@ -184,11 +184,11 @@ const btRow = (k, kind, t, o = {}) => ({
 });
 const btV = (b, c, v) => {
   const k = b * 1e6 + c * 1000 + v;
-  return BX && k in BX.V ? trimVerse(BX.V[k], v) : '';
+  return Lib.bible.text && k in Lib.bible.text.V ? Lib.bible.trim(Lib.bible.text.V[k], v) : '';
 };
 // 성경 원문과 함께 둔 제목 글(히브리어 글자, 시편 권). EPUB에서 읽을 때 생긴다
-const btHd = k => BX?.i?.hd?.[k] || [];
-const BT_BOOK_HD = /^제\s*\d+\s*권/;
+const btHd = k => Lib.bible.text?.i?.hd?.[k] || [];
+const BT_BOOK_HD = /^(제\s*\d+\s*권|BOOK (ONE|TWO|THREE|FOUR|FIVE)\b)/i; // 시편 권 제목(한국어, 영어)
 // 절 글: 절 가운데 제목은 그 자리에서 줄을 바꿔 가운데에 보인다. 절 앞 제목은 따로 돌려준다
 const btVerseHtml = (k, t) => {
   const pre = [],
@@ -427,7 +427,8 @@ area.addEventListener('click', e => {
   if (e.target.closest('.tog')) {
     if (!o.has) return;
     page.open.has(o.vk) ? page.open.delete(o.vk) : page.open.add(o.vk);
-  } else if (!getSelection().isCollapsed) return; // 글을 끌어 고르는 중에는 그대로
+  } else if (!getSelection().isCollapsed)
+    return; // 글을 끌어 고르는 중에는 그대로
   else if (!page.open.has(o.vk)) page.open.add(o.vk);
   else page.open.delete(o.vk); // 글을 다시 누르면 접는다(컴퓨터·폰)
   render(where());
@@ -488,12 +489,17 @@ const btHead = () => {
   if (v !== undefined) h.append(el('p', '', btV(b, c, v)));
   if (!btBooks())
     h.append(
-      el('p', 'none', BX === undefined ? '성경 원문을 읽는 중입니다.' : '설정 › 라이브러리에서 성경 원문을 먼저 올려 주세요.'),
+      el(
+        'p',
+        'none',
+        Lib.bible.text === undefined ? '성경 원문을 읽는 중입니다.' : '설정 › 라이브러리에서 성경 원문을 먼저 올려 주세요.',
+      ),
     );
 };
 
 feature({
   id: 'biblebranch',
+  needs: ['bible'],
   name: '성경 가지',
   pages: [btPage],
   tops: [btTop],

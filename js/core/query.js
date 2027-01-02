@@ -13,7 +13,7 @@ const FILTERS = [
 ];
 const query = s => {
   if (!s.trim()) return null;
-  const rf = Bible.find(s, true);
+  const rf = Lib.bible?.find(s, true) || [];
   let rest = s;
   for (const r of [...rf].reverse()) rest = rest.slice(0, r.s) + ' ' + rest.slice(r.e);
   const inc = [],
@@ -50,7 +50,7 @@ const query = s => {
         (!inc.length || (ors ? inc.some(w => x.includes(w)) : inc.every(w => x.includes(w)))) &&
         exc.every(w => !x.includes(w)) &&
         fl.every(([neg, f]) => !!f(n, raw) !== !!neg) &&
-        rf.every(k => refs(n).some(a => Bible.meet(a, k)))
+        rf.every(k => refs(n).some(a => Lib.bible.meet(a, k)))
       );
     },
   };

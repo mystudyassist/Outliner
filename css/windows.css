@@ -614,32 +614,37 @@ dialog h2 {
   gap: 8px;
   flex-wrap: wrap;
 }
-/* 내보내기 진행바 */
-#ex #exP {
+/* 진행바(Lib.file.bar) */
+.pbar {
+  display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: nowrap;
   font-size: 13px;
   color: var(--dim);
   font-variant-numeric: tabular-nums;
 }
-#ex #exP[hidden] {
+#ex .pbar {
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.pbar[hidden],
+#ex .pbar[hidden] {
   display: none;
 }
-#exP i {
+.pbar i {
   flex: 1;
   height: 4px;
   border-radius: 2px;
   background: var(--line);
   overflow: hidden;
 }
-#exP b {
+.pbar b {
   display: block;
   height: 100%;
   width: 0;
   background: var(--dim);
 }
-#exP span {
+.pbar span {
   min-width: 3em;
   text-align: right;
 }
@@ -1526,4 +1531,19 @@ dialog[open]#datep {
 }
 #fmt.co .r1 {
   display: none;
+}
+/* 글자 크기 − 숫자 + (1px씩) */
+#st .pxs output {
+  min-width: 40px;
+  display: grid;
+  place-items: center;
+  border-left: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+#st .pxs output + button {
+  border-left: 1px solid var(--line);
+}
+#st .pxs button {
+  font-size: 20px;
+  line-height: 1;
 }

@@ -12,8 +12,9 @@ const placeFmt = () => {
     h = f.offsetHeight;
   if (touch) {
     const x = g || e?.$t.getBoundingClientRect();
-    f.style.left = Math.max(8, Math.min(sel || !x ? 8 : x.left, innerWidth - f.offsetWidth - 8)) + 'px'; // 고른 글자 아래(안드로이드 메뉴는 위에 뜬다), 자리가 없으면 위
-    if (!e || sel) {
+    f.style.left = Math.max(8, Math.min(sel || !x || (g && IOS) ? 8 : x.left, innerWidth - f.offsetWidth - 8)) + 'px'; // 고른 글자 아래(안드로이드 메뉴는 위에 뜬다), 자리가 없으면 위
+    // 아이폰에서 색 메뉴를 열면 제 메뉴와 겹치지 않게 아래 버튼 줄 바로 위에 둔다
+    if (!e || sel || (g && IOS)) {
       f.style.top = low - h + 'px';
       return;
     }
@@ -82,7 +83,8 @@ document.addEventListener('selectionchange', () => {
   clearTimeout(sT);
   sT = setTimeout(() => {
     const c = ctx();
-    if (c && c.part === 't' && c.e > c.s && !down) {
+    // 아이폰은 제 메뉴에 굵게·기울임·밑줄(포맷)이 있어 글자를 골라도 앱 메뉴를 띄우지 않는다. 색은 버튼 줄의 색 단추로
+    if (c && c.part === 't' && c.e > c.s && !down && !IOS) {
       $('fmt').$man = false;
       showFmt();
     } else if (!$('fmt').$o && !$('fmt').$man) hideFmt();

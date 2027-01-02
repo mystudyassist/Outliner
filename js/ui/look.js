@@ -1,5 +1,5 @@
 /* 폰트, 글자 크기, 화면 모드. 기기마다 따로 기억한다 */
-const VER = '2027-01-01 (28)',
+const VER = '2027-01-02 (34)',
   FONTS = [
     ['pret', '프리텐다드', 'sans-serif'],
     ['dodum', '고운돋움', 'sans-serif'],
@@ -7,21 +7,21 @@ const VER = '2027-01-01 (28)',
     ['serif', '본명조', 'serif'],
     ['plex', 'IBM Plex Sans KR', 'sans-serif'],
   ],
-  SIZES = [
-    ['작게', 0.9],
-    ['보통', 1],
-    ['크게', 1.15],
-  ],
+  // 글자 크기(px). 기본은 폰 17, 컴퓨터 16. 설정에서 1px씩 바꾼다
+  PX_MIN = 13,
+  PX_MAX = 24,
+  pxDef = () => (touch ? 17 : 16),
   TONES = [
     ['자동', ''],
     ['밝게', 'light'],
     ['어둡게', 'dark'],
   ];
-let look = { f: 'pret', z: 1, m: '' };
+let look = { f: 'pret', px: 0, m: '' };
 try {
   const l = JSON.parse(localStorage.getItem('my-outliner-look'));
   if (FONTS.some(f => f[0] === l?.f)) look.f = l.f;
-  if (SIZES.some(z => z[1] === l?.z)) look.z = l.z;
+  if (Number.isInteger(l?.px) && l.px >= PX_MIN && l.px <= PX_MAX) look.px = l.px;
+  else if (l?.z && l.z !== 1) look.px = Math.round(16 * l.z); // 예전 작게·크게
   if (TONES.some(t => t[1] === l?.m)) look.m = l.m;
 } catch {}
 const setLook = l => {
@@ -30,7 +30,7 @@ const setLook = l => {
     H = document.documentElement,
     e = H.style;
   e.setProperty('--font', `"o-${f[0]}","Apple SD Gothic Neo","Noto Sans KR",${f[2]}`);
-  e.setProperty('--z', look.z);
+  e.setProperty('--z', (look.px || pxDef()) / 16);
   if (look.m) H.dataset.tone = look.m;
   else delete H.dataset.tone;
   for (const m of document.querySelectorAll('meta[name=theme-color]')) {
@@ -39,7 +39,8 @@ const setLook = l => {
   }
   if (l)
     try {
-      localStorage.setItem('my-outliner-look', J(look));
+      const { z, ...k } = look;
+      localStorage.setItem('my-outliner-look', J(k));
     } catch {}
 };
 setLook();

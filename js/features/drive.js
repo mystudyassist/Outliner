@@ -24,7 +24,7 @@ const drivePanel = () => {
   else if (s === 'ask')
     h = `<p>이 기기에서 노드 <b>${num(k?.del || 0)}개</b>가 사라졌습니다. 직접 지운 것이 맞나요?</p><div>${B('dvN', '지운 것 되살리기', 1)}${B('dvY', '맞습니다. 드라이브에서도 지우기')}</div>`;
   else
-    h = `<p>${esc({ ok: '연결되어 있습니다.', busy: '맞추는 중입니다.', idle: '확인하는 중입니다.', off: '인터넷에 연결되면 자동으로 맞춥니다. 그동안 쓴 것은 이 기기에 저장됩니다.', auth: '구글 로그인을 다시 확인해야 합니다. 그동안 쓴 것은 이 기기에 저장되어 있습니다.', full: '구글 드라이브의 저장 공간이 부족합니다.', gone: '드라이브에서 My Outliner 폴더를 찾을 수 없습니다. 휴지통에 있으면 복원해 주세요.' }[s] || '맞추지 못했습니다. 잠시 뒤 다시 시도합니다.')}</p>${DV.mail ? `<p>${esc(DV.mail)}</p>` : ''}<p>마지막으로 맞춘 때: ${ago(DV.last)}</p>${s === 'err' ? `<p><small>${esc(DV.msg)}</small></p>` : ''}<div>${s === 'auth' ? B('dvC', '다시 로그인', 1) : B('dvS', '지금 맞추기', 1)}${s === 'gone' ? B('dvM', '이 기기 노트로 새로 만들기') : ''}</div><hr><p>백업은 최근 7일, 4주, 12개월 것을 드라이브에 남깁니다.</p><div>${B('dvL', '날짜별 백업 보기')}${B('dvX', '연결 끊기')}</div><div id="dvI" role="status"></div>`;
+    h = `<p>${esc({ ok: '연결되어 있습니다.', busy: '맞추는 중입니다.', idle: '확인하는 중입니다.', off: '인터넷에 연결되면 자동으로 맞춥니다. 그동안 쓴 것은 이 기기에 저장됩니다.', auth: '구글 로그인을 다시 확인해야 합니다. 그동안 쓴 것은 이 기기에 저장되어 있습니다.', full: '구글 드라이브의 저장 공간이 부족합니다.', gone: '드라이브에서 My Outliner 폴더를 찾을 수 없습니다. 휴지통에 있으면 복원해 주세요.' }[s] || '맞추지 못했습니다. 잠시 뒤 다시 시도합니다.')}</p>${DV.mail ? `<p>${esc(DV.mail)}</p>` : ''}<p>마지막으로 맞춘 때: ${ago(DV.last)}</p>${s === 'err' ? `<p><small>${esc(DV.msg)}</small></p>` : ''}<div>${s === 'auth' ? B('dvC', '다시 로그인', 1) : B('dvS', '지금 맞추기', 1)}${s === 'gone' ? B('dvM', '이 기기 노트로 새로 만들기') : ''}</div><hr><p>백업은 최근 7일, 4주, 12개월 것을 드라이브에 남깁니다.</p><div>${Lib.backup ? B('dvL', '날짜별 백업 보기') : ''}${B('dvX', '연결 끊기')}</div><div id="dvI" role="status"></div>`;
   panel('구글 드라이브', `<div id="ex" class="dv">${h}</div>`);
   const on = (i, f) => {
       if ($(i)) $(i).onclick = f;
@@ -64,13 +64,13 @@ const drivePanel = () => {
           b.onclick = async () => {
             say('백업을 읽는 중…');
             try {
-              const b = checkBackup(await DV.fetch(f.id)),
+              const b = Lib.backup.check(await DV.fetch(f.id)),
                 g = document.createElement('button'),
                 p = document.createElement('p');
               p.textContent = `${b.at} 백업, 노트 ${num(Object.keys(b.N).length - 1)}개입니다. 지금 노트 ${num(Object.keys(N).length - 1)}개를 대신합니다.`;
               g.className = 'pill on';
               g.textContent = '이 백업으로 바꾸기';
-              g.onclick = () => restore(b);
+              g.onclick = () => Lib.backup.restore(b);
               $('dvI').replaceChildren(p, g);
             } catch {
               say('백업을 읽지 못했습니다.');
@@ -89,10 +89,16 @@ if (DV)
     flush: () => flush(),
     toast: (t, n) => toast(t, n),
     md: () => mdList(N.root.c),
-    bible: () => {
-      chan?.postMessage('bible');
-      return loadBX().then(() => tell('bible'));
+    // 라이브러리 자료 목록(Lib.data). drive.js가 자료마다 드라이브 파일 하나로 맞춘다
+    kinds: () => Lib.data?.kinds() || [],
+    // 다른 기기에서 자료 k가 왔을 때 drive.js가 부른다. 다른 창에도 알린다
+    lib: k => {
+      chan?.postMessage(k);
+      return Lib.data?.has(k) ? Lib.data.load(k) : Promise.resolve(tell(k));
     },
+    // 예전 drive.js가 부르는 이름
+    bible: () => window.__app.lib('bible'),
+    strong: () => window.__app.lib('strong'),
     sync: () => {
       $('syB').hidden = !DV.bad();
       $('syB').title = DV.label();

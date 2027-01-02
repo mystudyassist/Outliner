@@ -182,6 +182,9 @@ area.addEventListener('pointerdown', e => {
         pend = null;
         picking = true;
         document.body.classList.add('picking');
+        try {
+          getSelection().removeAllRanges(); // 아이폰이 길게 누른 글자를 골라 오려두기·복사하기 메뉴를 띄우지 않게
+        } catch {}
         setSel(o.k, o.k);
         try {
           navigator.vibrate?.(15);
@@ -352,3 +355,10 @@ area.addEventListener(
   },
   true,
 );
+// 폰에서 여러 개 고르는 동안 아이폰이 글자를 골라 제 메뉴를 띄우면 바로 지운다
+if (touch)
+  document.addEventListener('selectionchange', () => {
+    if (!picking) return;
+    const g = getSelection();
+    if (g.rangeCount && !g.isCollapsed) g.removeAllRanges();
+  });

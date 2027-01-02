@@ -1,13 +1,21 @@
 /* 기능 등록: 새 기능은 js/features/ 아래 파일 하나로 만들고 feature({...})를 한 번 부른다.
    필요한 것만 적으면 된다. 자세한 설명은 dev/기능 만들기.md
    이 파일은 명령, 메뉴, 설정 같은 목록이 모두 만들어진 뒤에 불러온다 */
-const FEATURES = [];
+const FEATURES = [],
+  SKIPPED = []; // 쓸 부품(needs)이 없어 빠진 기능
+// 기능이 쓸 부품이 모두 있는지. 없으면 그 기능은 등록하지 않는다
+const needsMet = f => {
+  const miss = (f.needs || []).filter(n => !Lib[n]);
+  if (miss.length) SKIPPED.push(`${f.id} (${miss.join(', ')} 없음)`);
+  return !miss.length;
+};
 // list에서 id가 after인 줄 바로 뒤에 넣는다. 없으면 맨 끝
 const putAfter = (list, item, after, idOf = x => x?.id) => {
   const i = after === undefined ? -1 : list.findIndex(x => idOf(x) === after);
   i < 0 ? list.push(item) : list.splice(i + 1, 0, item);
 };
 const feature = f => {
+  if (!needsMet(f)) return;
   if (FEATURES.some(x => x.id === f.id)) throw new Error(`기능 이름이 겹칩니다: ${f.id}`);
   for (const c of f.commands || []) if (A[c.id]) throw new Error(`명령 이름이 겹칩니다: ${c.id}`);
   FEATURES.push(f);

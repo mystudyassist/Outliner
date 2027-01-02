@@ -109,7 +109,7 @@ const importPanel = () => {
   }
   panel(
     `가져오기: ${name(N[zoom])}`,
-    `<div id="ex"><p>마크다운이나 OPML 파일을 고르세요. 여러 개도 됩니다. 지금 보고 있는 노드의 맨 아래에 들어갑니다.</p><div><label class="pill on" tabindex="0">파일 고르기<input id="imF" type="file" multiple${touch ? '' : ' accept=".md,.markdown,.txt,.opml,.xml"'} hidden></label></div><textarea id="imT" style="height:22vh" placeholder="또는 여기에 붙여 넣기" aria-label="가져올 내용"></textarea><div id="imL" role="status"></div><div><button class="pill" id="imGo" disabled>가져오기</button></div></div>`,
+    `<div id="ex"><p>마크다운이나 OPML 파일을 고르세요. 여러 개도 됩니다. 지금 보고 있는 노드의 맨 아래에 들어갑니다.</p><div>${Lib.file.pick({ id: 'imF', text: '파일 고르기', on: 1, multiple: 1, accept: '.md,.markdown,.txt,.opml,.xml' })}</div><textarea id="imT" style="height:22vh" placeholder="또는 여기에 붙여 넣기" aria-label="가져올 내용"></textarea><div id="imL" role="status"></div><div><button class="pill" id="imGo" disabled>가져오기</button></div></div>`,
   );
   let got = [];
   const say = () => {
@@ -140,8 +140,7 @@ const importPanel = () => {
       };
     }
   };
-  $('imF').onchange = async e => {
-    const fs = [...e.target.files];
+  Lib.file.onPick('imF', async fs => {
     $('imT').value = '';
     got = [];
     $('imL').textContent = '읽는 중…';
@@ -154,11 +153,10 @@ const importPanel = () => {
         got.push({ name: f.name, err: '파일을 열지 못했습니다' });
         continue;
       }
-      got.push(read(f.name.normalize('NFC').replace(/\.[^.]+$/, ''), t));
+      got.push(read(Lib.file.base(f), t));
     }
     say();
-    e.target.value = '';
-  };
+  });
   let tm;
   $('imT').oninput = e => {
     clearTimeout(tm);
@@ -176,6 +174,7 @@ const importPanel = () => {
 
 feature({
   id: 'import',
+  needs: ['file'],
   name: '가져오기',
   commands: [{ id: 'import', name: '가져오기', group: '보기와 그 밖', after: 'palette', run: () => importPanel() }],
   settings: [{ id: 'import', name: '가져오기', value: () => 'OPML, 마크다운' }],

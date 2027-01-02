@@ -1,8 +1,5 @@
 /* 설정 창 */
 const SEGI = {
-  'z0.9': '<em style="font-size:13px">A</em>',
-  z1: '<em style="font-size:17px">A</em>',
-  'z1.15': '<em style="font-size:22px">A</em>',
   m: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>',
   mlight:
     '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400l1.400-1.400M17 7l1.400-1.400"/></svg>',
@@ -27,7 +24,7 @@ const settings = () => {
   fromSet = false;
   panel(
     '설정',
-    `<div id="st"><section><button class="ln" id="stF" aria-haspopup="listbox" aria-expanded="false"><b>폰트</b><small>${FONTS.find(f => f[0] === look.f)[1]}</small><i class="dn" aria-hidden="true">›</i></button><div id="fo" role="listbox" aria-label="폰트" hidden>${FONTS.map(([k, n]) => `<button role="option" data-f="${k}" aria-selected="${k === look.f}" style="font-family:'o-${k} s',var(--font)"><span>${n}</span><i aria-hidden="true">✓</i></button>`).join('')}</div>${seg('z', '글자 크기', SIZES, look.z)}${seg('m', '화면 모드', TONES, look.m)}<button class="ln" role="switch" aria-checked="${hide}" data-h="1"><b>완료 숨기기</b><u></u></button>${rows1('look')}</section><section>${rows1('data')}</section><section>${rows1('etc')}<div class="ln"><b>버전</b><small>${VER}</small></div></section></div>`,
+    `<div id="st"><section><button class="ln" id="stF" aria-haspopup="listbox" aria-expanded="false"><b>폰트</b><small>${FONTS.find(f => f[0] === look.f)[1]}</small><i class="dn" aria-hidden="true">›</i></button><div id="fo" role="listbox" aria-label="폰트" hidden>${FONTS.map(([k, n]) => `<button role="option" data-f="${k}" aria-selected="${k === look.f}" style="font-family:'o-${k} s',var(--font)"><span>${n}</span><i aria-hidden="true">✓</i></button>`).join('')}</div><div class="ln" role="group" aria-label="글자 크기"><b>글자 크기</b><span class="seg pxs"><button data-pz="-1" aria-label="작게" title="작게">−</button><output id="stPx" aria-live="polite">${look.px || pxDef()}</output><button data-pz="1" aria-label="크게" title="크게">+</button></span></div>${seg('m', '화면 모드', TONES, look.m)}<button class="ln" role="switch" aria-checked="${hide}" data-h="1"><b>완료 숨기기</b><u></u></button>${rows1('look')}</section><section>${rows1('data')}</section><section>${rows1('etc')}<div class="ln"><b>버전</b><small>${VER}</small></div></section></div>`,
   );
   const drop = on => {
     $('fo').hidden = !on;
@@ -67,7 +64,13 @@ const settings = () => {
       render(null);
       return b.setAttribute('aria-checked', hide);
     }
-    setLook(d.z ? { z: +d.z } : { m: d.m });
+    if (d.pz) {
+      const v = Math.max(PX_MIN, Math.min(PX_MAX, (look.px || pxDef()) + +d.pz));
+      setLook({ px: v === pxDef() ? 0 : v });
+      $('stPx').textContent = v;
+      return;
+    }
+    setLook({ m: d.m });
     for (const x of b.parentNode.children) {
       x.classList.toggle('on', x === b);
       x.setAttribute('aria-pressed', x === b);

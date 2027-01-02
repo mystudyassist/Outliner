@@ -180,7 +180,13 @@ area.addEventListener('beforeinput', e => {
     e.preventDefault();
     return A[y === 'historyUndo' ? 'undo' : 'redo']();
   }
-  if (y.startsWith('format')) return e.preventDefault();
+  if (y.startsWith('format')) {
+    // 아이폰 메뉴의 포맷(굵게·기울임·밑줄)은 앱 명령으로 바꿔 저장한다
+    e.preventDefault();
+    const f = { formatBold: 'bold', formatItalic: 'italic', formatUnderline: 'under', formatStrikeThrough: 'strike' }[y];
+    if (f && c.part === 't') A[f]();
+    return;
+  }
   if (c.part === 'n') {
     if (y === 'insertLineBreak') {
       e.preventDefault();

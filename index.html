@@ -23,10 +23,10 @@
 <dialog id="versep" aria-label="성구 고르기"></dialog>
 <dialog id="datep" aria-label="날짜 고르기"><div id="dq"></div><div id="sug" aria-label="자주 쓰는 날짜" hidden></div><div id="ds"><span id="dst"></span><button id="dsw" role="switch" aria-checked="false">기간<i></i></button></div><div id="dh"><button class="ib" data-m="-1" title="이전 달"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button><b id="dm"></b><button class="ib" data-m="1" title="다음 달"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button></div><div id="dg"></div></dialog>
 <div id="toast" role="status"></div>
-<script src="bible.js"></script>
 <script src="io.js"></script>
-<!-- 아래 순서대로 불러온다. 새 기능은 js/features/ 에 파일을 만들고 여기에 한 줄 더한다 -->
+<!-- 아래 순서대로 불러온다. 새 기능은 js/features/ 에, 여러 기능이 함께 쓰는 부품은 js/lib/ 에 파일을 만들고 여기에 한 줄 더한다 -->
 <script src="js/core/base.js"></script>
+<script src="js/core/lib.js"></script>
 <script src="js/core/richtext.js"></script>
 <script src="js/core/data.js"></script>
 <script src="js/core/seed.js"></script>
@@ -67,13 +67,18 @@
 <script src="js/ui/pointer.js"></script>
 <script src="js/ui/topbar.js"></script>
 <script src="js/core/feature.js"></script>
+<script src="js/lib/file.js"></script>
+<script src="js/lib/data.js"></script>
+<script src="js/lib/backup.js"></script>
+<script src="js/lib/bible.js"></script>
+<script src="js/lib/epub.js"></script>
+<script src="js/lib/strong.js"></script>
 <script src="js/features/template.js"></script>
 <script src="js/features/replace.js"></script>
 <script src="js/features/drive.js"></script>
 <script src="js/features/import.js"></script>
 <script src="js/features/export.js"></script>
 <script src="js/features/library.js"></script>
-<script src="js/features/epub.js"></script>
 <script src="js/features/scripture.js"></script>
 <script src="js/features/strong.js"></script>
 <script src="js/features/versebox.js"></script>

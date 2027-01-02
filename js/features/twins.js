@@ -33,7 +33,7 @@ const twins = () => {
     };
   walk('root');
   const V = new Set();
-  for (const l of verseIndex().m.values()) V.add(l[0]);
+  if (Lib.bible) for (const l of Lib.bible.index().m.values()) V.add(l[0]);
   const out = [],
     size = id => N[id].c.reduce((s, c) => s + size(c), 1);
   for (const l of G.values()) {

@@ -1,21 +1,27 @@
 /* 성구 검색: 본문과 원어를 결과 맨 위에, 책 › 장 › 절 고르기 */
-const refOf = k => `${Bible.short[Math.floor(k / 1e6)]} ${Math.floor(k / 1000) % 1000}:${k % 1000}`;
+const refOf = k => Lib.bible.ref(k);
 const bodyOf = k => {
     try {
-      const v = verses({ b: Math.floor(k / 1e6), r: [[k % 1e6, k % 1e6]] });
+      const v = Lib.bible.verses({ b: Math.floor(k / 1e6), r: [[k % 1e6, k % 1e6]] });
       return (v && v.body) || '';
     } catch {
       return '';
     }
   },
   kjv = k =>
-    SD?.V[k]
+    Lib.strong?.body?.V[k]
       ?.replace(/<[^>]*>|\{[^}]*\}/g, '')
       .replace(/\s+/g, ' ')
       .trim() || '';
 const lastV = (b, c) => {
   const at = b * 1e6 + c * 1000;
-  for (let v = 176; v; v--) if ((SD && at + v in SD.V) || (BX && at + v in BX.V) || (!BX && VI?.m.has(at + v))) return v;
+  for (let v = 176; v; v--)
+    if (
+      (Lib.strong?.body && at + v in Lib.strong?.body.V) ||
+      (Lib.bible.text && at + v in Lib.bible.text.V) ||
+      (!Lib.bible.text && Lib.bible.vi?.m.has(at + v))
+    )
+      return v;
   return 0;
 };
 let vNow = '',
@@ -23,8 +29,8 @@ let vNow = '',
   vOpen = new Map();
 // 검색어가 성구 하나뿐일 때만 보인다. 여러 절이면 접어 둔다
 const vKeys = () => {
-  if (!Q || Q.rf.length !== 1 || Bible.find(q, true).length !== 1) return null;
-  const f = Bible.find(q, true)[0];
+  if (!Q || Q.rf.length !== 1 || Lib.bible.find(q, true).length !== 1) return null;
+  const f = Lib.bible.find(q, true)[0];
   if ((q.slice(0, f.s) + q.slice(f.e)).replace(/[\s()]/g, '')) return null;
   const o = [];
   for (const [a, z] of f.r) {
@@ -44,14 +50,14 @@ const codeOf = s => {
 };
 // 다르게 친 번호(#G26, ㅎ26)로도 G26이라고 적은 노드를 찾는다
 const codeFilter = w => {
-  const c = SI && codeOf(w).toLowerCase();
+  const c = Lib.strong?.info && codeOf(w).toLowerCase();
   if (!c || c === w) return null;
   const re = new RegExp(`(?<![a-z0-9])${c}(?!\\d)`);
   return n => re.test(text(n).s);
 };
 const vbox = again => {
   const X = $('vx'),
-    sig = Q && (Q.rf.length === 1 || (SI && codeOf(q))) ? q : '';
+    sig = Q && (Q.rf.length === 1 || (Lib.strong?.info && codeOf(q))) ? q : '';
   if (!sig) {
     if (vNow) {
       vNow = '';
@@ -60,16 +66,16 @@ const vbox = again => {
     }
     return;
   }
-  if (!again && vNow === sig && (BX || vGen === gen)) return;
+  if (!again && vNow === sig && (Lib.bible.text || vGen === gen)) return;
   if (vNow !== sig) vOpen = new Map();
   vNow = sig;
   vGen = gen;
-  if (SI && !SD) loadSD();
+  if (Lib.strong?.info && !Lib.strong?.body) Lib.strong?.loadBody();
   const K = vKeys(),
     code = codeOf(q);
   X.hidden = true;
   X.replaceChildren();
-  if (!K && !(code && SD?.E[code])) return;
+  if (!K && !(code && Lib.strong?.body?.E[code])) return;
   const flip = (b, id, def, make) => {
     let box = null;
     const set = on => {
@@ -85,7 +91,7 @@ const vbox = again => {
     set(vOpen.get(id) ?? def);
   };
   const word = (k, c, ws) => {
-    const E = SD.E[c] || [],
+    const E = Lib.strong?.body.E[c] || [],
       b = el('button', 'w');
     b.append(
       el('span', '', ws.map(w => w.replace(/^(?:of the|of|the|unto|to the|in the) (?=\S)/i, '')).join(' … ')),
@@ -96,9 +102,9 @@ const vbox = again => {
     return [b, () => detail(c)];
   };
   const detail = (c, page) => {
-    const E = SD.E[c] || [],
+    const E = Lib.strong?.body.E[c] || [],
       o = el('div', page ? 'pg' : 'o'),
-      U = usesOf(c),
+      U = Lib.strong?.uses(c),
       L = el('div');
     let g = '',
       n = page ? 5 : 20;
@@ -118,7 +124,7 @@ const vbox = again => {
       let i = 0;
       for (const m of E[4].matchAll(/\b[HG]\d+\b/g)) {
         const k = codeOf(m[0]);
-        if (!SD.E[k]) continue;
+        if (!Lib.strong?.body.E[k]) continue;
         const b = el('button', 'lk', m[0]);
         b.onclick = () => goVerse(k);
         p.append(E[4].slice(i, m.index), b);
@@ -153,7 +159,7 @@ const vbox = again => {
           ...l.slice(0, n).map(({ k }) => {
             const u = el('button', 'u'),
               t = bodyOf(k) || kjv(k),
-              hi = SD.H[c]?.[k] || [];
+              hi = Lib.strong?.body.H[c]?.[k] || [];
             u.append(el('b', '', refOf(k)));
             let s = t;
             for (const w of hi) {
@@ -194,7 +200,7 @@ const vbox = again => {
     const f = document.createDocumentFragment(),
       t = bodyOf(k) || kjv(k),
       p = el('p', 'v'),
-      W = SD?.V[k] ? words(SD.V[k]) : null;
+      W = Lib.strong?.body?.V[k] ? Lib.strong?.words(Lib.strong?.body.V[k]) : null;
     p.append(el('b', '', refOf(k)), t);
     if (t || W) f.append(p);
     const list = () => {
@@ -216,7 +222,7 @@ const vbox = again => {
   if (!K) X.append(detail(code, true));
   else if (K.length === 1) X.append(verse(K[0], true));
   else {
-    const b = el('button', 'f', `본문${SD ? '과 원어' : ''} · ${K.length}절`);
+    const b = el('button', 'f', `본문${Lib.strong?.body ? '과 원어' : ''} · ${K.length}절`);
     X.append(b);
     flip(b, 'all', false, () => {
       const d = el('div');
@@ -234,7 +240,7 @@ const goVerse = s => {
 // 책 → 장 → 절 고르기
 const versePick = () => {
   const D = $('versep'),
-    f = Bible.find($('q').value, true)[0];
+    f = Lib.bible.find($('q').value, true)[0];
   let b = null,
     c = 0;
   const grid = (n, on, f) => {
@@ -254,12 +260,12 @@ const versePick = () => {
   const toC = i => {
       b = i;
       c = 0;
-      if (CHS[b] === 1) return toV(1);
+      if (Lib.bible.CHS[b] === 1) return toV(1);
       draw();
     },
     toV = i => {
       c = i;
-      if (!lastV(b, c)) return done(`${Bible.short[b]} ${CHS[b] === 1 ? c : c + '장'}`);
+      if (!lastV(b, c)) return done(`${Lib.bible.short[b]} ${Lib.bible.CHS[b] === 1 ? c : c + '장'}`);
       draw();
     };
   const draw = () => {
@@ -270,7 +276,7 @@ const versePick = () => {
         ['그리스어 성경', 39, 66],
       ]) {
         const g = el('div', 'vg');
-        Bible.short.slice(x, y).forEach((n, i) => {
+        Lib.bible.short.slice(x, y).forEach((n, i) => {
           const e = el('button', x + i === now[0] ? 'on' : '', n);
           e.onclick = () => toC(x + i);
           g.append(e);
@@ -282,28 +288,28 @@ const versePick = () => {
         k = el('button', '', '‹');
       k.title = '뒤로';
       k.onclick = () => {
-        if (c && CHS[b] > 1) c = 0;
+        if (c && Lib.bible.CHS[b] > 1) c = 0;
         else ((b = null), (c = 0));
         draw();
       };
-      H.append(k, el('span', '', Bible.short[b] + (c ? ` ${c}장` : '')));
+      H.append(k, el('span', '', Lib.bible.short[b] + (c ? ` ${c}장` : '')));
       if (c) {
         const a = el('button', 'pill', '장 전체');
-        a.onclick = () => done(`${Bible.short[b]} ${c}장`);
+        a.onclick = () => done(`${Lib.bible.short[b]} ${c}장`);
         H.append(a);
       }
       D.append(
         H,
         c
-          ? grid(lastV(b, c), b === now[0] && c === now[1] ? now[2] : 0, v => done(`${Bible.short[b]} ${c}:${v}`))
-          : grid(CHS[b], b === now[0] ? now[1] : 0, toV),
+          ? grid(lastV(b, c), b === now[0] && c === now[1] ? now[2] : 0, v => done(`${Lib.bible.short[b]} ${c}:${v}`))
+          : grid(Lib.bible.CHS[b], b === now[0] ? now[1] : 0, toV),
       );
     }
     rePop(D);
     (D.querySelector('.on') || D.querySelector('.vg button'))?.focus();
   };
-  if (SI && !SD) loadSD();
-  if (BX === null && !VI) verseIndex();
+  if (Lib.strong?.info && !Lib.strong?.body) Lib.strong?.loadBody();
+  if (Lib.bible.text === null && !Lib.bible.vi) Lib.bible.index();
   hideDate();
   D.showModal();
   popAt(D, $('vsB').getBoundingClientRect(), true);
@@ -316,6 +322,7 @@ $('vsB').onclick = () => A.verseQ();
 
 feature({
   id: 'versebox',
+  needs: ['bible'], // 스트롱(Lib.strong)은 있으면 쓴다
   name: '성구 검색',
   commands: [{ id: 'verseQ', name: '성구 검색', group: '이동과 검색', after: 'dateQ', run: () => versePick() }],
   filters: [codeFilter],

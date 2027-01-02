@@ -20,10 +20,11 @@ const start = async () => {
   for (const f of STARTS) safe(f);
 };
 removeEventListener('error', onBroken, true);
-// 바탕 파일이 빠졌으면 노트를 건드리지 않고 멈춘다. 기능 파일만 빠졌으면 그 기능 없이 연다
+// 바탕 파일이 빠졌으면 노트를 건드리지 않고 멈춘다. 기능이나 부품(lib) 파일만 빠졌으면 그것 없이 연다
 const lost = BROKEN.map(u => u.split('/').slice(-2).join('/')),
-  feat = lost.filter(u => u.startsWith('features/'));
-if (lost.length > feat.length) {
+  libSkip = [...LIB_OFF, ...SKIPPED],
+  feat = [...lost.filter(u => u.startsWith('features/') || u.startsWith('lib/')), ...libSkip];
+if (lost.length > feat.length - libSkip.length) {
   const p = document.createElement('p');
   p.textContent = '앱 파일을 다 불러오지 못했습니다. 잠시 뒤 새로 고침해 주세요. 노트는 그대로 있습니다.';
   $('list').replaceChildren(p);

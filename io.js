@@ -24,12 +24,12 @@ const Store = (() => {
     },
     rev: () => req(db.transaction('meta').objectStore('meta').get('rev')).then(x => x || 0), meta: () => req(db.transaction('meta').objectStore('meta').get('s')).then(x => x || {}),
     async get(ids) { const s = db.transaction('nodes').objectStore('nodes'), v = await Promise.all(ids.map(i => req(s.get(i)))); return new Map(ids.map((i, k) => [i, v[k] || null])); },
-    // 성경 원문. 노트와 따로 두며, 노트를 고치는 일은 이것을 건드리지 않는다. i: 정보, V: 본문(JSON 글)
-    async bible(full) { const m = db.transaction('meta').objectStore('meta'), [i, V] = await Promise.all([req(m.get('bibleI')), full ? req(m.get('bible')) : null]); return i ? { i, V } : null; },
-    setBible(i, V) { return new Promise((ok, no) => { const t = db.transaction('meta', 'readwrite'), m = t.objectStore('meta'); m.put(i, 'bibleI'); V ? m.put(V, 'bible') : m.delete('bible'); t.oncomplete = () => ok(); t.onabort = t.onerror = () => no(t.error); }); },
-    // 스트롱 자료. 성경 원문과 같은 방식으로 따로 둔다
-    async strong(full) { const m = db.transaction('meta').objectStore('meta'), [i, V] = await Promise.all([req(m.get('strongI')), full ? req(m.get('strong')) : null]); return i ? { i, V } : null; },
-    setStrong(i, V) { return new Promise((ok, no) => { const t = db.transaction('meta', 'readwrite'), m = t.objectStore('meta'); m.put(i, 'strongI'); V ? m.put(V, 'strong') : m.delete('strong'); t.oncomplete = () => ok(); t.onabort = t.onerror = () => no(t.error); }); },
+    // 라이브러리 자료(성경 원문, 스트롱 자료 등). 노트와 따로 두며, 노트를 고치는 일은 이것을 건드리지 않는다. k: 자료 이름, i: 정보, V: 본문(JSON 글). meta에 k+"I"와 k로 둔다
+    async lib(k, full) { const m = db.transaction('meta').objectStore('meta'), [i, V] = await Promise.all([req(m.get(k + 'I')), full ? req(m.get(k)) : null]); return i ? { i, V } : null; },
+    setLib(k, i, V) { return new Promise((ok, no) => { const t = db.transaction('meta', 'readwrite'), m = t.objectStore('meta'); m.put(i, k + 'I'); V ? m.put(V, k) : m.delete(k); t.oncomplete = () => ok(); t.onabort = t.onerror = () => no(t.error); }); },
+    // 예전 이름(drive.js와 Lib.bible, Lib.strong이 쓴다)
+    bible: full => Store.lib('bible', full), setBible: (i, V) => Store.setLib('bible', i, V),
+    strong: full => Store.lib('strong', full), setStrong: (i, V) => Store.setLib('strong', i, V),
     // mine 뒤에 바뀐 것. 없으면 null
     async since(mine) {
       const t = db.transaction(['nodes', 'meta']), s = t.objectStore('nodes'), m = t.objectStore('meta'), rev = await req(m.get('rev')) || 0; if (rev === mine) return null;

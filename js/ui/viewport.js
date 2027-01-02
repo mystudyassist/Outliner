@@ -26,7 +26,16 @@ const follow = () => {
 // 키보드가 가린 높이. 아이폰은 스크롤하면 보이는 화면이 밀려(offsetTop) 바닥 위치로는 잴 수 없으므로 보이는 높이로 잰다
 let baseH = {};
 const kbGap = o => (IOS && vv && !FRAMED ? (baseH[o] || 0) - vv.height : (baseLo[o] || 0) - lowY());
-const lowY = () => Math.min(fixB(), seenB, vv ? vv.offsetTop + vv.height : Infinity);
+// 아이폰: 보이는 화면 바닥. iOS 27은 키보드가 뜨면 innerHeight가 키보드 위까지 줄어드는데, 글 끝 아래 빈 곳까지 스크롤하면
+// visualViewport.height만 더 작아져 버튼 줄이 가운데로 떠오르므로, innerHeight가 줄어 있을 때는 그쪽을 믿는다
+const iosH = () => {
+  const shrunk = (baseH[ori()] || 0) - innerHeight > 120;
+  return shrunk ? Math.max(vv.height, innerHeight) : vv.height;
+};
+// 아이폰은 키보드 위 자리가 사파리 줄과 스크롤에 따라 자꾸 바뀌어, 편집할 때 버튼 줄을 머리줄 바로 아래에 둔다(사용자가 정함, 2027-01-02)
+const TOPM = IOS && !FRAMED;
+const lowY = () =>
+  IOS && !FRAMED && vv ? vv.offsetTop + iosH() : Math.min(fixB(), seenB, vv ? vv.offsetTop + vv.height : Infinity);
 if (touch) {
   const w = document.createElement('i');
   w.id = 'eye';
@@ -57,11 +66,16 @@ if (touch) {
     addEventListener('resize', () => setTimeout(look, 60));
   }
 }
+// 가로/세로. 아이폰(iOS 27)은 키보드가 뜨면 innerHeight가 줄어 세로 화면을 가로로 잘못 보므로 화면 방향을 먼저 본다
+const ori = () => {
+  const t = screen.orientation?.type;
+  return t ? (t.startsWith('landscape') ? 'l' : 'p') : innerWidth > innerHeight ? 'l' : 'p';
+};
 const topY = () => $('top').offsetHeight + (pin ? $('bar').offsetHeight : 0);
 const place = () => {
   if ($('bar').classList.contains('fl')) return placeFl();
   const b = $('bar'),
-    o = innerWidth > innerHeight ? 'l' : 'p',
+    o = ori(),
     lo = lowY(),
     c = touch && b.$m === 1 ? ctx() : null,
     H = document.documentElement;
@@ -90,29 +104,37 @@ const place = () => {
   b.classList.toggle('early', !!early);
   if (early) setTimeout(place, 460);
   const was = pin;
-  pin = !!c && wait && !early;
+  pin = !!c && ((wait && !early) || TOPM);
   b.classList.toggle('pin', pin);
-  const room = !!c && wait ? 49 : 0;
+  const room = !!c && (wait || TOPM) ? 49 : 0;
   if (room !== lastPt) {
     // 위에 붙는 버튼 줄만큼 목록 위에 자리를 둬서 맨 위 노드도 가려지지 않게 한다. 화면은 움직이지 않는다
     H.style.setProperty('--pt', room + 'px');
     scrollBy(0, room - lastPt);
     lastPt = room;
   }
-  H.style.setProperty('--bt', touch && wait ? '49px' : '0px');
+  H.style.setProperty('--bt', touch && (wait || (TOPM && !!c)) ? '49px' : '0px');
   if (pin) {
     b.style.transform = '';
     b.style.top = $('top').offsetHeight + 'px';
     if (!was) see();
   } else {
-    b.style.top = '';
     const vt = vv ? vv.offsetTop : 0,
       vh = vv ? vv.height : 0;
     b.style.transition = up && Math.abs(vh - lastVH) < 1 && vt !== lastVT ? 'none' : '';
     lastVT = vt;
     lastVH = vh;
     if (up && IOS && !FRAMED && !loop) loop = requestAnimationFrame(follow);
-    b.style.transform = `translateY(${-Math.max(0, Math.round(fixB() - lo))}px)`;
+    if (IOS && !FRAMED && vv) {
+      // 아이폰: 고정 요소의 바닥을 믿을 수 없어(잰 값이 늦거나 어긋남) 보이는 화면의 맨 위에서부터 자리를 잡는다
+      b.style.bottom = 'auto';
+      b.style.top = Math.round(lo - b.offsetHeight) + 'px';
+      b.style.transform = '';
+    } else {
+      b.style.bottom = '';
+      b.style.top = '';
+      b.style.transform = `translateY(${-Math.max(0, Math.round(fixB() - lo))}px)`;
+    }
   }
   H.style.setProperty('--sb', (wait ? Math.round(innerHeight * 0.44) + 64 : Math.round(innerHeight - lo) + 64) + 'px');
   if (up) requestAnimationFrame(() => reveal(lowY()));
@@ -129,7 +151,7 @@ const reveal = lo => {
     q = rowOf(c).getBoundingClientRect(),
     y = q.height < 160 ? q.bottom : k && k.height ? k.bottom + 8 : Math.min(q.bottom, q.top + 40),
     low = lo - 56,
-    top = $('top').offsetHeight + 8;
+    top = topY() + 8;
   if (y > low) scrollBy(0, y - low);
   else if (q.height >= 160 && y - 34 < top) scrollBy(0, y - 34 - top);
 }; // 쓰던 줄이 가려지지 않게
@@ -137,8 +159,10 @@ const reveal = lo => {
 const floor = () =>
   !touch
     ? innerHeight - 8
-    : pin
+    : pin && !TOPM
       ? Math.round(innerHeight * 0.56)
+      : pin
+        ? lowY() - 8
       : $('bar').classList.contains('show')
         ? $('bar').getBoundingClientRect().top - 6
         : lowY() - 8;

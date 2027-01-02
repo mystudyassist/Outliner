@@ -127,10 +127,14 @@ const Drive = (() => {
 
   /* ---------- 라이브러리(성경 원문, 스트롱 자료): 자료마다 파일 하나. 나중에 고른 쪽이 남는다 ---------- */
   const count = o => Object.keys(o || {}).length;
-  const LIB = {
-    bible: { k: 'b', name: '성경 원문', t: 0, get: f => Store.bible(f), set: (i, V) => Store.setBible(i, V), ok: (i, V) => count(V) === i.v, tell: () => app()?.bible?.() },
-    strong: { k: 'x', name: '스트롱 자료', t: 0, get: f => Store.strong(f), set: (i, V) => Store.setStrong(i, V), ok: (i, V) => count(V.V) === i.v && count(V.E) === i.e, tell: () => app()?.strong?.() },
-  };
+  // 자료 목록은 앱의 Lib.data(window.__app.kinds())에서 받는다. 앱이 없거나 부품이 빠져도 성경 원문과 스트롱 자료는 늘 맞춘다
+  const KINDS = [
+    { k: 'bible', drive: 'b', name: '성경 원문', ok: (i, V) => count(V) === i.v },
+    { k: 'strong', drive: 'x', name: '스트롱 자료', ok: (i, V) => count(V.V) === i.v && count(V.E) === i.e },
+  ];
+  const LIB = {};
+  const libOf = x => (LIB[x.k] ||= { k: x.drive, name: x.name, t: 0, ok: x.ok, get: f => Store.lib(x.k, f), set: (i, V) => Store.setLib(x.k, i, V), tell: () => (app()?.lib ? app().lib(x.k) : app()?.[x.k]?.()) });
+  const kinds = () => { const m = new Map(KINDS.map(x => [x.k, x])); for (const x of app()?.kinds?.() || []) if (/^[a-z]$/.test(x.drive || '') && !'cmst'.includes(x.drive) && ![...m.values()].some(y => y.drive === x.drive && y.k !== x.k)) m.set(x.k, x); return [...m.values()].map(libOf); };
   const library = async B => {
     if (Date.now() - B.t < 3e5) return; const t0 = B.t = Date.now();
     try { const L = await B.get(), fs = (await inFolder(` and appProperties has { key='k' and value='${B.k}' }`)).sort((a, b) => b.appProperties.at - a.appProperties.at), top = fs[0], at = top ? +top.appProperties.at : 0, mine = L?.i.at || 0; let keep = top;
@@ -157,7 +161,7 @@ const Drive = (() => {
   /* ---------- 돌리기와 상태 ---------- */
   let state = 'idle', ask = null, pick = null, last = 0, msg = '', timer = 0, going = null, more = false, wait = 0;
   const show = (s, m = '') => { state = s; msg = m; app()?.sync(); };
-  const cycle = async () => { await open(); await loadSt(); await app()?.flush(); if (!st) await first(); for (let k = 0; k < 8; k++) { const meta = await local(), r = await fresh(); if (r) { if (!await merge(r, meta)) { await app()?.flush(); } continue; } if (st.pend.length) { if (await push()) { const x = await Store.rev(); if (x !== st.lrev) continue; break; } continue; } break; } await tidy(); await library(LIB.bible); await library(LIB.strong); };
+  const cycle = async () => { await open(); await loadSt(); await app()?.flush(); if (!st) await first(); for (let k = 0; k < 8; k++) { const meta = await local(), r = await fresh(); if (r) { if (!await merge(r, meta)) { await app()?.flush(); } continue; } if (st.pend.length) { if (await push()) { const x = await Store.rev(); if (x !== st.lrev) continue; break; } continue; } break; } await tidy(); for (const B of kinds()) await library(B); };
   const run = () => {
     if (going) { more = true; return going; } clearTimeout(timer); if (!ls.get('on')) return Promise.resolve();
     return going = (async () => { const go = async () => { if (state !== 'ok') show('busy'); try { do { more = false; await cycle(); } while (more); last = Date.now(); wait = 0; ls.set('last', last); ask = null; show('ok'); } catch (e) { more = false; wait = Math.min(wait ? wait * 2 : 8000, 3e5); show(e.k || 'err', e.message); if (!e.k) console.error(e); } }; if (navigator.locks) await navigator.locks.request(LS, { ifAvailable: true }, l => l && go()); else await go(); })().finally(() => { going = null; plan(); });
@@ -175,7 +179,7 @@ const Drive = (() => {
   return {
     start, run, connect: () => leaveFor(ls.get('on') ? '' : 'select_account'), get state() { return state; }, get ask() { return ask; }, get msg() { return msg; }, get mail() { return ls.get('on')?.mail || ''; }, get last() { return last || ls.get('last') || 0; },
     label: () => state === 'ok' ? '연결됨' : TXT[state] || '', bad: () => ['auth', 'ask', 'full', 'gone', 'err'].includes(state), okDel: n => ls.set('okdel', (ls.get('okdel') || 0) + n),
-    bible: () => again(LIB.bible), strong: () => again(LIB.strong),
+    lib: k => { const B = kinds().find(x => LIB[k] === x); return B ? again(B) : null; }, bible: () => again(libOf(KINDS[0])), strong: () => again(libOf(KINDS[1])),
     choose: h => { pick = h; ask = null; state = 'busy'; return run(); },
     answer: async yes => { ask = null; state = 'busy'; if (yes) ls.set('okdel', 1e9); else { await open(); await loadSt(); await app().flush(); const meta = await local(), d = st.pend.filter(i => !L.get(i)), B = await base(d), puts = [...B.values()].filter(Boolean), got = await Store.write(st.lrev, puts, [], meta); if (got) chan?.postMessage(got); } return run(); },
     off: async () => { const t = token(); for (const k of ['on', 'tok', 'last', 'okdel', 'jump']) ls.set(k, null); clearTimeout(timer); await going; try { await open(); st = null; const x = db.transaction(['base', 'st'], 'readwrite'); x.objectStore('base').clear(); x.objectStore('st').clear(); await done(x); } catch { } show('none'); },
